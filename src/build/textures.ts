@@ -18,6 +18,8 @@ export interface TextureSet {
   metres: number;
   /** Colour map is neutral: the material colour tints it. */
   tinted: boolean;
+  /** Multiplier on the (absolute) roughness map, e.g. to tame a glossy scan. */
+  roughnessScale: number;
   source: 'file' | 'procedural';
 }
 
@@ -28,6 +30,11 @@ interface ManifestEntry {
   emissive?: string;
   metres?: number;
   tinted?: boolean;
+  roughnessScale?: number;
+  /** Where the maps come from (e.g. "polyhaven:laminate_floor_02"). */
+  source?: string;
+  /** Files to try when these fail (the generated set). */
+  fallback?: ManifestEntry;
 }
 
 function prepare(t: THREE.Texture, srgb: boolean, anisotropy: number): THREE.Texture {
@@ -77,13 +84,14 @@ export class TextureLibrary {
     await Promise.all(
       unique.map(async (key) => {
         const entry = manifest[key];
-        if (entry) {
+        // The entry's own files (scanned maps), then its fallback (the generated set).
+        for (const e of entry ? [entry, ...(entry.fallback ? [entry.fallback] : [])] : []) {
           try {
             const [color, normal, roughness, emissive] = await Promise.all([
-              fromFile(entry.color, true),
-              fromFile(entry.normal, false),
-              fromFile(entry.roughness, false),
-              entry.emissive ? fromFile(entry.emissive, true) : Promise.resolve(null),
+              fromFile(e.color, true),
+              fromFile(e.normal, false),
+              fromFile(e.roughness, false),
+              e.emissive ? fromFile(e.emissive, true) : Promise.resolve(null),
             ]);
             lib.sets.set(key, {
               key,
@@ -91,14 +99,15 @@ export class TextureLibrary {
               normal,
               roughness,
               emissive,
-              metres: entry.metres ?? PROCEDURAL[key].metres,
-              tinted: entry.tinted ?? PROCEDURAL[key].tinted,
+              metres: e.metres ?? PROCEDURAL[key].metres,
+              tinted: e.tinted ?? PROCEDURAL[key].tinted,
+              roughnessScale: e.roughnessScale ?? 1,
               source: 'file',
             });
-            lib.report.push({ key, source: 'file' });
+            lib.report.push({ key, source: 'file', ...(e.source ? { note: e.source } : {}) });
             return;
           } catch (err) {
-            console.warn(`[textures] ${key}: files missing or unreadable`, err);
+            console.warn(`[textures] ${key}: ${e.color} and its maps could not be loaded`, err);
           }
         }
         if (!T.proceduralFallback) {
@@ -122,6 +131,7 @@ export class TextureLibrary {
         emissive: img.emissive ? prepare(dataTexture(img.emissive, img.size), true, anisotropy) : null,
         metres: spec.metres,
         tinted: spec.tinted,
+        roughnessScale: 1,
         source: 'procedural',
       });
     }

@@ -135,6 +135,18 @@ export const MATERIALS = {
 
 export type MaterialKey = keyof typeof MATERIALS;
 
+/** GLTF replacement of a procedural furniture type (CONFIG.furniture.models). */
+export interface FurnitureModel {
+  url: string;
+  rotationDeg?: number;
+  /** 'contain' (default): fit the DXF footprint; 'real': keep the model's own size. */
+  fit?: 'contain' | 'real';
+  /** Scale the model to the placement height as well (with 'contain'). */
+  keepHeight?: boolean;
+  /** Materials of procedural parts to keep, set on top of the model (e.g. a table lamp). */
+  keep?: MaterialKey[];
+}
+
 /** A vertical band of a room's wall finish, from the previous band's top up to `upTo`. */
 export interface FinishBand {
   upTo: number;
@@ -371,7 +383,20 @@ export const CONFIG = {
     plant: { clearance: 0.32, perLiving: 2, perBedroom: 1 },
     rugThickness: 0.012,
     /** Optional GLTF replacements: furniture type → .glb under /public (fitted to the DXF footprint). */
-    models: {} as Partial<Record<string, { url: string; rotationDeg?: number; keepHeight?: boolean }>>,
+    /**
+     * GLTF replacements: furniture type → model under /public. `fit`: 'contain' scales the model
+     * (uniformly) into the DXF footprint; 'real' keeps the model's real size, centred on it.
+     * `keep`: procedural parts (by material) kept and set on top of the model, e.g. the bedside lamp.
+     * Models: Poly Haven (CC0), see public/models/LICENSE.txt.
+     */
+    models: {
+      sofa: { url: 'models/sofa_03/sofa_03.gltf', fit: 'contain' },
+      coffeeTable: { url: 'models/modern_coffee_table_01/modern_coffee_table_01.gltf', fit: 'contain', rotationDeg: 90 },
+      diningTable: { url: 'models/dining_table/dining_table.gltf', fit: 'contain' },
+      diningChair: { url: 'models/dining_chair_02/dining_chair_02.gltf', fit: 'real' },
+      nightstand: { url: 'models/side_table_01/side_table_01.gltf', fit: 'contain', keep: ['ceramic', 'lampShade', 'bulb'] },
+      plant: { url: 'models/potted_plant_02/potted_plant_02.gltf', fit: 'real' },
+    } as Partial<Record<string, FurnitureModel>>,
   },
 
   /** First-person player. */

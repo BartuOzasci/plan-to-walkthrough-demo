@@ -1,0 +1,6 @@
+The furniture models in this folder come from Poly Haven (https://polyhaven.com) and are
+dedicated to the public domain under CC0 1.0 Universal:
+https://creativecommons.org/publicdomain/zero/1.0/
+
+sofa_03, modern_coffee_table_01, dining_table, dining_chair_02, side_table_01, potted_plant_02
+(glTF, 1K textures). They replace the procedural versions through CONFIG.furniture.models.

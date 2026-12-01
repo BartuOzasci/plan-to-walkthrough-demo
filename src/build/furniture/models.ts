@@ -1,11 +1,12 @@
 /**
- * Optional GLTF hook: CONFIG.furniture.models maps a furniture type to a .glb (e.g. from
- * Sketchfab or Poly Haven). Each placement of that type keeps its procedural version until
- * the model has loaded; the model is then fitted to the DXF footprint and swapped in.
+ * GLTF hook: CONFIG.furniture.models maps a furniture type to a .gltf/.glb (e.g. from Poly
+ * Haven). Each placement of that type keeps its procedural version until the model has loaded;
+ * the model is then fitted to the DXF footprint (or kept at its real size) and swapped in.
+ * Procedural parts listed in `keep` (e.g. a bedside lamp) stay and are set on top of the model.
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { CONFIG } from '../../config';
+import { CONFIG, type FurnitureModel } from '../../config';
 import type { Placement } from '../../plan/furniture';
 import type { MaterialLibrary } from '../materials';
 
@@ -21,7 +22,7 @@ function load(url: string): Promise<THREE.Object3D> {
   return p;
 }
 
-export function modelFor(type: string): { url: string; rotationDeg?: number; keepHeight?: boolean } | undefined {
+export function modelFor(type: string): FurnitureModel | undefined {
   return CONFIG.furniture.models[type];
 }
 
@@ -43,7 +44,8 @@ export function swapInModel(holder: THREE.Group, p: Placement, materials: Materi
       obj.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(obj);
       const size = box.getSize(new THREE.Vector3());
-      const s = Math.min(p.frame.w / Math.max(size.x, 1e-6), p.frame.d / Math.max(size.z, 1e-6), spec.keepHeight ? p.height / Math.max(size.y, 1e-6) : Infinity);
+      const s =
+        spec.fit === 'real' ? 1 : Math.min(p.frame.w / Math.max(size.x, 1e-6), p.frame.d / Math.max(size.z, 1e-6), spec.keepHeight ? p.height / Math.max(size.y, 1e-6) : Infinity);
       obj.scale.multiplyScalar(s);
       obj.updateMatrixWorld(true);
       const fitted = new THREE.Box3().setFromObject(obj);
@@ -60,9 +62,18 @@ export function swapInModel(holder: THREE.Group, p: Placement, materials: Materi
           materials.register(m);
         }
       });
+      // Kept procedural parts (by material name, e.g. "lampShade@zone") move onto the model's top.
+      const keep = new Set<string>(spec.keep ?? []);
+      const kept = holder.children.filter((c) => c instanceof THREE.Mesh && keep.has(String((c.material as THREE.Material).name).split('@')[0]));
+      if (kept.length) {
+        const keptBox = new THREE.Box3();
+        for (const k of kept) keptBox.expandByObject(k);
+        const lift = fitted.max.y - fitted.min.y + p.elevation - keptBox.min.y;
+        for (const k of kept) k.position.y += lift;
+      }
       holder.clear();
       modelSwaps++;
-      holder.add(obj);
+      holder.add(obj, ...kept);
       console.info(`[furniture] ${p.id} ${p.type}: model ${url} fitted to ${p.frame.w.toFixed(2)} × ${p.frame.d.toFixed(2)} m`);
     })
     .catch((err: unknown) =>

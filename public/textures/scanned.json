@@ -1,0 +1,47 @@
+{
+  "license": "CC0-1.0",
+  "credit": "Poly Haven — https://polyhaven.com (1K JPG maps)",
+  "sets": {
+    "oakFloor": {
+      "source": "polyhaven:laminate_floor_02",
+      "color": "ph/laminate_floor_02/color.jpg",
+      "normal": "ph/laminate_floor_02/normal.jpg",
+      "roughness": "ph/laminate_floor_02/roughness.jpg",
+      "metres": 1.7,
+      "tinted": false,
+      "roughnessScale": 1.6
+    },
+    "porcelain": {
+      "source": "polyhaven:marble_01",
+      "color": "ph/marble_01/color.jpg",
+      "normal": "ph/marble_01/normal.jpg",
+      "roughness": "ph/marble_01/roughness.jpg",
+      "metres": 1.5,
+      "tinted": false
+    },
+    "deck": {
+      "source": "polyhaven:floor_tiles_02",
+      "color": "ph/floor_tiles_02/color.jpg",
+      "normal": "ph/floor_tiles_02/normal.jpg",
+      "roughness": "ph/floor_tiles_02/roughness.jpg",
+      "metres": 2.4,
+      "tinted": false
+    },
+    "concrete": {
+      "source": "polyhaven:brushed_concrete",
+      "color": "ph/brushed_concrete/color.jpg",
+      "normal": "ph/brushed_concrete/normal.jpg",
+      "roughness": "ph/brushed_concrete/roughness.jpg",
+      "metres": 2.5,
+      "tinted": false
+    },
+    "fabric": {
+      "source": "polyhaven:fabric_pattern_05 (normal + roughness; colour from the generated set)",
+      "color": "fabric/color.png",
+      "normal": "ph/fabric_pattern_05/normal.jpg",
+      "roughness": "ph/fabric_pattern_05/roughness.jpg",
+      "metres": 0.5,
+      "tinted": true
+    }
+  }
+}

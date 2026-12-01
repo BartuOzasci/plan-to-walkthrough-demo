@@ -3,18 +3,35 @@
   "generator": "scripts/make-textures.ts (procedural)",
   "sets": {
     "oakFloor": {
-      "color": "oakFloor/color.png",
-      "normal": "oakFloor/normal.png",
-      "roughness": "oakFloor/roughness.png",
-      "metres": 1.2,
-      "tinted": false
+      "color": "ph/laminate_floor_02/color.jpg",
+      "normal": "ph/laminate_floor_02/normal.jpg",
+      "roughness": "ph/laminate_floor_02/roughness.jpg",
+      "metres": 1.7,
+      "tinted": false,
+      "source": "polyhaven:laminate_floor_02",
+      "roughnessScale": 1.6,
+      "fallback": {
+        "color": "oakFloor/color.png",
+        "normal": "oakFloor/normal.png",
+        "roughness": "oakFloor/roughness.png",
+        "metres": 1.2,
+        "tinted": false
+      }
     },
     "porcelain": {
-      "color": "porcelain/color.png",
-      "normal": "porcelain/normal.png",
-      "roughness": "porcelain/roughness.png",
-      "metres": 1.2,
-      "tinted": true
+      "color": "ph/marble_01/color.jpg",
+      "normal": "ph/marble_01/normal.jpg",
+      "roughness": "ph/marble_01/roughness.jpg",
+      "metres": 1.5,
+      "tinted": false,
+      "source": "polyhaven:marble_01",
+      "fallback": {
+        "color": "porcelain/color.png",
+        "normal": "porcelain/normal.png",
+        "roughness": "porcelain/roughness.png",
+        "metres": 1.2,
+        "tinted": true
+      }
     },
     "bathTile": {
       "color": "bathTile/color.png",
@@ -45,18 +62,34 @@
       "tinted": true
     },
     "concrete": {
-      "color": "concrete/color.png",
-      "normal": "concrete/normal.png",
-      "roughness": "concrete/roughness.png",
-      "metres": 2,
-      "tinted": true
+      "color": "ph/brushed_concrete/color.jpg",
+      "normal": "ph/brushed_concrete/normal.jpg",
+      "roughness": "ph/brushed_concrete/roughness.jpg",
+      "metres": 2.5,
+      "tinted": false,
+      "source": "polyhaven:brushed_concrete",
+      "fallback": {
+        "color": "concrete/color.png",
+        "normal": "concrete/normal.png",
+        "roughness": "concrete/roughness.png",
+        "metres": 2,
+        "tinted": true
+      }
     },
     "deck": {
-      "color": "deck/color.png",
-      "normal": "deck/normal.png",
-      "roughness": "deck/roughness.png",
-      "metres": 1.4,
-      "tinted": false
+      "color": "ph/floor_tiles_02/color.jpg",
+      "normal": "ph/floor_tiles_02/normal.jpg",
+      "roughness": "ph/floor_tiles_02/roughness.jpg",
+      "metres": 2.4,
+      "tinted": false,
+      "source": "polyhaven:floor_tiles_02",
+      "fallback": {
+        "color": "deck/color.png",
+        "normal": "deck/normal.png",
+        "roughness": "deck/roughness.png",
+        "metres": 1.4,
+        "tinted": false
+      }
     },
     "woodGrain": {
       "color": "woodGrain/color.png",
@@ -67,10 +100,18 @@
     },
     "fabric": {
       "color": "fabric/color.png",
-      "normal": "fabric/normal.png",
-      "roughness": "fabric/roughness.png",
-      "metres": 0.2,
-      "tinted": true
+      "normal": "ph/fabric_pattern_05/normal.jpg",
+      "roughness": "ph/fabric_pattern_05/roughness.jpg",
+      "metres": 0.5,
+      "tinted": true,
+      "source": "polyhaven:fabric_pattern_05 (normal + roughness; colour from the generated set)",
+      "fallback": {
+        "color": "fabric/color.png",
+        "normal": "fabric/normal.png",
+        "roughness": "fabric/roughness.png",
+        "metres": 0.2,
+        "tinted": true
+      }
     },
     "rug": {
       "color": "rug/color.png",

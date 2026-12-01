@@ -4,10 +4,11 @@
  *
  *   npm run textures
  *
- * The images are generated here and released under CC0 1.0. To use scanned CC0 textures instead
- * (ambientCG, Poly Haven), drop the files in a set's folder and point its manifest entry at them.
+ * The images are generated here and released under CC0 1.0. Sets listed in
+ * public/textures/scanned.json (scanned CC0 maps, e.g. from Poly Haven) take their place in the
+ * manifest; the generated files stay as each set's fallback.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
@@ -85,6 +86,9 @@ interface ManifestEntry {
   emissive?: string;
   metres: number;
   tinted: boolean;
+  source?: string;
+  /** Generated files used when the scanned ones fail to load. */
+  fallback?: Omit<ManifestEntry, 'fallback' | 'source'>;
 }
 
 const manifest: { license: string; generator: string; sets: Record<string, ManifestEntry> } = {
@@ -122,11 +126,25 @@ for (const key of TEXTURE_SET_KEYS) {
   };
   console.log(`${key.padEnd(14)} ${img.size}px  ${(bytes / 1024).toFixed(0).padStart(5)} KB  ${Date.now() - t0} ms`);
 }
+// Scanned sets (public/textures/scanned.json) replace the generated ones, which become fallbacks.
+const scannedFile = join(root, 'scanned.json');
+if (existsSync(scannedFile)) {
+  const scanned = JSON.parse(readFileSync(scannedFile, 'utf8')) as { sets: Record<string, Partial<ManifestEntry>> };
+  for (const [key, entry] of Object.entries(scanned.sets)) {
+    const generated = manifest.sets[key];
+    if (!generated) continue;
+    manifest.sets[key] = { ...generated, ...entry, fallback: generated } as ManifestEntry;
+    console.log(`${key.padEnd(14)} → scanned (${entry.source ?? 'scanned.json'})`);
+  }
+}
 writeFileSync(join(root, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 writeFileSync(
   join(root, 'LICENSE.txt'),
   'The texture sets in this folder were generated procedurally by scripts/make-textures.ts.\n' +
     'They are dedicated to the public domain under CC0 1.0 Universal:\n' +
-    'https://creativecommons.org/publicdomain/zero/1.0/\n',
+    'https://creativecommons.org/publicdomain/zero/1.0/\n' +
+    '\n' +
+    'The scanned sets in ph/ come from Poly Haven (https://polyhaven.com), also CC0 1.0:\n' +
+    'laminate_floor_02, marble_01, floor_tiles_02, brushed_concrete, fabric_pattern_05.\n',
 );
 console.log(`total ${(total / 1024 / 1024).toFixed(1)} MB → ${root}`);

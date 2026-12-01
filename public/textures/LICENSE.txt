@@ -1,3 +1,6 @@
 The texture sets in this folder were generated procedurally by scripts/make-textures.ts.
 They are dedicated to the public domain under CC0 1.0 Universal:
 https://creativecommons.org/publicdomain/zero/1.0/
+
+The scanned sets in ph/ come from Poly Haven (https://polyhaven.com), also CC0 1.0:
+laminate_floor_02, marble_01, floor_tiles_02, brushed_concrete, fabric_pattern_05.

@@ -49,11 +49,14 @@ Open http://localhost:5173. To load another drawing, put it in `public/` and ope
   - Capsule collision (three-mesh-bvh).
   - Doors, wardrobes and the fridge open with E.
 - **Furniture**
-  - Every DXF furniture outline becomes a procedural 3D piece, placed in the right room and facing the right way.
+  - Every DXF furniture outline becomes a 3D piece, placed in the right room and facing the right way.
+  - Sofas, coffee table, dining table and chairs, nightstands and plants use CC0 glTF models from
+    [Poly Haven](https://polyhaven.com). The rest is procedural.
   - Generated decor around them: rugs, lamps, plants, art, curtains.
-  - Optional GLTF replacement per furniture type.
 - **Look**
-  - PBR textures and a physically based sky that also lights the scene, with an optional HDRI.
+  - PBR textures: scanned CC0 maps from Poly Haven (wood floor, marble and travertine tiles, concrete,
+    fabric) plus procedurally generated sets.
+  - A physically based sky that also lights the scene. An HDRI is optional.
   - Sun with soft shadows; time of day from morning to night.
   - A distant city whose windows light up at night.
 - **Light**
@@ -128,14 +131,19 @@ Every tunable lives in [`src/config.ts`](src/config.ts). This covers:
 - post-processing
 - performance
 
-**Textures:** the sets in `public/textures` are generated procedurally by `scripts/make-textures.ts` and
-released under CC0. To use scanned CC0 maps (ambientCG, Poly Haven), drop them into a set's folder and point
-`public/textures/manifest.json` at them.
+**Textures:** the sets in `public/textures` are generated procedurally by `scripts/make-textures.ts`
+(CC0). Scanned maps listed in `public/textures/scanned.json` replace them (currently five Poly Haven sets
+in `public/textures/ph`); the generated set stays as each one's fallback. A per-set `roughnessScale`
+tames glossy scans.
 
 **HDRI:** put an equirectangular `.hdr` in `public/hdri` and set `CONFIG.sky.hdri.file`.
 
-**GLTF furniture:** map a furniture type to a `.glb` in `CONFIG.furniture.models`. The model is scaled to the
-DXF footprint, and the procedural piece stays if loading fails.
+**GLTF furniture:** `CONFIG.furniture.models` maps a furniture type to a glTF model.
+- `fit: 'contain'` scales the model into the DXF footprint; `'real'` keeps its real size.
+- `keep` lists procedural parts to keep on top of the model (the bedside lamp on the nightstand model).
+- If loading fails, the procedural piece stays.
+
+The bundled models are in `public/models` (Poly Haven, CC0).
 
 ## What a drawing needs
 
@@ -152,7 +160,9 @@ DXF footprint, and the procedural piece stays if loading fails.
 
 - **Single storey.** No stairs and no multiple floors.
 - **Light masks** use axis-aligned boxes, so non-orthogonal rooms are approximated.
-- **Furniture** is procedural (simple, game-like) unless GLTF models are configured.
+- **Furniture style is mixed.** The Poly Haven models are classic or rustic (a tufted sofa, a wooden table
+  with a cloth), while the rest of the procedural furniture is modern.
+- **The L-shaped sofa** becomes two separate sofa models.
 - **Reference facts** (the validation comparison) exist only for the original sample. Other drawings get an inventory.
 
 ## Project structure
@@ -179,7 +189,9 @@ lil-gui · Biome · Vitest
 
 ## License
 
-[MIT](LICENSE). The generated textures in `public/textures` are CC0.
+[MIT](LICENSE). Textures and models are CC0: the generated sets, plus the scanned textures and
+furniture models from [Poly Haven](https://polyhaven.com). See `public/textures/LICENSE.txt` and
+`public/models/LICENSE.txt`.
 
 ---
 
@@ -209,4 +221,7 @@ Başka bir plan için dosyayı `public/` klasörüne koyup adresin sonuna `?dxf=
 - O: kesit görünümü
 - V: doğrulama tablosu
 
-**Sınırlar:** Tek kat desteklenir. Mobilyalar prosedürel; GLTF modellerle değiştirilebilir.
+**Modeller ve texture'lar:** Koltuk, sehpa, yemek masası, sandalye, komodin ve bitkiler Poly Haven'ın
+CC0 modelleri. Parke, mermer ve traverten karo, beton ve kumaş dokuları da Poly Haven'dan.
+
+**Sınırlar:** Tek kat desteklenir. Hazır modeller klasik tarzda, diğer mobilyalar modern; tarz karışık.

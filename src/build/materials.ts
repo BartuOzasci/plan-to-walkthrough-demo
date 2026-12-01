@@ -70,8 +70,8 @@ export class MaterialLibrary {
       m.normalScale.setScalar(d.normalScale ?? 1);
       m.roughnessMap = set.roughness;
       m.color.set(set.tinted ? d.color : '#ffffff');
-      // Roughness maps hold absolute values.
-      m.roughness = 1;
+      // Roughness maps hold absolute values (optionally scaled per set).
+      m.roughness = set.roughnessScale;
       if (set.emissive) m.emissiveMap = set.emissive;
     } else {
       m.map = null;
