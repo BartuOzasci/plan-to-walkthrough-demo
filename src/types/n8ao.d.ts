@@ -1,7 +1,7 @@
 /** Minimal typings for n8ao (the package ships none). */
 declare module 'n8ao' {
-  import type { Camera, Color, Scene } from 'three';
   import type { Pass } from 'postprocessing';
+  import type { Camera, Color, Scene } from 'three';
 
   export interface N8AOConfiguration {
     aoRadius: number;

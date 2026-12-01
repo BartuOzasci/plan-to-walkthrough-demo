@@ -89,9 +89,7 @@ export class LightMasks {
       this.chunk ??= patchedLightsChunk();
       shader.uniforms.evPointBox = this.uniforms.evPointBox;
       shader.uniforms.evRectBox = this.uniforms.evRectBox;
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\n${DECLARATIONS}`)
-        .replace('#include <lights_fragment_begin>', this.chunk);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${DECLARATIONS}`).replace('#include <lights_fragment_begin>', this.chunk);
     };
     const prevKey = material.customProgramCacheKey.bind(material);
     material.customProgramCacheKey = () => `${prevKey()}|evmask`;

@@ -108,7 +108,14 @@ export class Kit {
   /** Lathe from [radius, y] points, placed at (x, y, z). */
   lathe(mat: MaterialKey, pts: [number, number][], x: number, y: number, z: number, seg = 28, t: Xform = {}): this {
     const key = `la:${seg}:${pts.map(([a, b]) => `${k(a)},${k(b)}`).join(';')}`;
-    const g = cached(key, () => new THREE.LatheGeometry(pts.map(([a, b]) => new THREE.Vector2(a, b)), seg));
+    const g = cached(
+      key,
+      () =>
+        new THREE.LatheGeometry(
+          pts.map(([a, b]) => new THREE.Vector2(a, b)),
+          seg,
+        ),
+    );
     return this.add(g, mat, x, y, z, t);
   }
 
@@ -180,8 +187,34 @@ export function bookRow(kit: Kit, x0: number, x1: number, y0: number, z: number,
 
 /** Table lamp: ceramic base, fabric shade, bulb. Returns the bulb height. */
 export function tableLamp(kit: Kit, x: number, y0: number, z: number): number {
-  kit.lathe('ceramic', [[0, 0], [0.07, 0], [0.085, 0.06], [0.06, 0.2], [0.02, 0.24], [0.012, 0.3], [0, 0.3]], x, y0, z, 24);
-  kit.lathe('lampShade', [[0.13, 0], [0.1, 0.18]], x, y0 + 0.24, z, 28, { shadow: false });
+  kit.lathe(
+    'ceramic',
+    [
+      [0, 0],
+      [0.07, 0],
+      [0.085, 0.06],
+      [0.06, 0.2],
+      [0.02, 0.24],
+      [0.012, 0.3],
+      [0, 0.3],
+    ],
+    x,
+    y0,
+    z,
+    24,
+  );
+  kit.lathe(
+    'lampShade',
+    [
+      [0.13, 0],
+      [0.1, 0.18],
+    ],
+    x,
+    y0 + 0.24,
+    z,
+    28,
+    { shadow: false },
+  );
   kit.sphere('bulb', 0.03, x, y0 + 0.31, z, { shadow: false });
   return y0 + 0.31;
 }
@@ -190,7 +223,21 @@ export function tableLamp(kit: Kit, x: number, y0: number, z: number): number {
 export function pottedPlant(kit: Kit, x: number, z: number, height: number, seed: number, kind: number, pot: MaterialKey = 'terracotta', potR = 0.17): void {
   const r = rng(seed);
   const ph = potR * 1.6;
-  kit.lathe(pot, [[0, 0], [potR * 0.75, 0], [potR, ph * 0.95], [potR * 1.05, ph], [potR * 0.92, ph], [0, ph * 0.94]], x, 0, z, 28);
+  kit.lathe(
+    pot,
+    [
+      [0, 0],
+      [potR * 0.75, 0],
+      [potR, ph * 0.95],
+      [potR * 1.05, ph],
+      [potR * 0.92, ph],
+      [0, ph * 0.94],
+    ],
+    x,
+    0,
+    z,
+    28,
+  );
   kit.cyl('soil', potR * 0.92, potR * 0.92, 0.01, x, ph * 0.9, z, 20, { shadow: false });
   if (kind === 0) {
     const top = height;
@@ -200,7 +247,15 @@ export function pottedPlant(kit: Kit, x: number, z: number, height: number, seed
       const a = r() * Math.PI * 2;
       const hy = ph + (top - ph) * (0.35 + 0.65 * (i / leaves));
       const rad = 0.08 + r() * 0.18 * (1 - i / leaves / 1.6);
-      kit.sphere(r() < 0.5 ? 'leaf' : 'leafLight', 0.09, x + Math.cos(a) * rad, hy, z + Math.sin(a) * rad, { sx: 0.75, sy: 0.16, sz: 1.15, ry: -a, rx: 0.5 - r() * 0.9, rz: r() * 0.4 }, 1);
+      kit.sphere(
+        r() < 0.5 ? 'leaf' : 'leafLight',
+        0.09,
+        x + Math.cos(a) * rad,
+        hy,
+        z + Math.sin(a) * rad,
+        { sx: 0.75, sy: 0.16, sz: 1.15, ry: -a, rx: 0.5 - r() * 0.9, rz: r() * 0.4 },
+        1,
+      );
     }
   } else {
     const blobs = 9;

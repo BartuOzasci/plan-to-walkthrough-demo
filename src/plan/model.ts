@@ -5,7 +5,7 @@ import type { FinishBand, MaterialKey, RoomType } from '../config';
 import type { AxisSource, Classification, DoorSymbol, FurnitureSource, SectionMark, Unclassified, WindowSymbol } from '../dxf/classify';
 import type { FurniturePlan } from './furniture';
 import type { Gap } from './gaps';
-import { pointInPoly, type Poly, type Rect, type Ring, type Vec2 } from './geom';
+import { type Poly, pointInPoly, type Rect, type Ring, type Vec2 } from './geom';
 
 export type RegionRef = { kind: 'room'; roomId: string } | { kind: 'outside' };
 

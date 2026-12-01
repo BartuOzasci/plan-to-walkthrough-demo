@@ -70,18 +70,46 @@ export function counter(p: Placement, k: Kit): void {
   worktop(k, -w / 2, w / 2, -d / 2, d / 2 + C.overhang, H, wt, sinks);
 
   for (const s of sinks) {
-    k.lathe('sinkSteel', [[0, -0.19], [s.r - 0.04, -0.19], [s.r - 0.012, -0.175], [s.r - 0.002, -0.02], [s.r, 0]], s.x, H, s.z, 40);
-    k.lathe('sinkSteel', [[s.r - 0.001, 0.002], [s.r + 0.018, 0.002]], s.x, H, s.z, 40, { shadow: false });
+    k.lathe(
+      'sinkSteel',
+      [
+        [0, -0.19],
+        [s.r - 0.04, -0.19],
+        [s.r - 0.012, -0.175],
+        [s.r - 0.002, -0.02],
+        [s.r, 0],
+      ],
+      s.x,
+      H,
+      s.z,
+      40,
+    );
+    k.lathe(
+      'sinkSteel',
+      [
+        [s.r - 0.001, 0.002],
+        [s.r + 0.018, 0.002],
+      ],
+      s.x,
+      H,
+      s.z,
+      40,
+      { shadow: false },
+    );
     k.cyl('applianceBlack', 0.03, 0.03, 0.004, s.x, H - 0.19, s.z, 16, { shadow: false });
     // Gooseneck tap behind the bowl.
     const tz = s.z - s.r - 0.06;
     k.cyl('chrome', 0.024, 0.028, 0.05, s.x, H, tz, 20);
-    k.tube('chrome', [
-      [s.x, H + 0.04, tz],
-      [s.x, H + 0.27, tz],
-      [s.x, H + 0.34, tz + 0.06],
-      [s.x, H + 0.29, tz + 0.15],
-    ], 0.012);
+    k.tube(
+      'chrome',
+      [
+        [s.x, H + 0.04, tz],
+        [s.x, H + 0.27, tz],
+        [s.x, H + 0.34, tz + 0.06],
+        [s.x, H + 0.29, tz + 0.15],
+      ],
+      0.012,
+    );
     k.rod('chrome', 0.008, 0.11, s.x + 0.04, H + 0.1, tz, { rz: Math.PI / 2.4 });
   }
   if (hobs.length && hobX !== null) {
@@ -116,7 +144,19 @@ export function counter(p: Placement, k: Kit): void {
     const s = sinks[0];
     const bx = s.x + (s.x > 0 ? -0.42 : 0.42);
     k.box('oakWood', bx - 0.18, bx + 0.18, H, H + 0.02, -0.12, 0.12, 0.006);
-    k.lathe('ceramic', [[0, 0], [0.04, 0], [0.045, 0.1], [0, 0.1]], bx + 0.26, H, -0.12, 16);
+    k.lathe(
+      'ceramic',
+      [
+        [0, 0],
+        [0.04, 0],
+        [0.045, 0.1],
+        [0, 0.1],
+      ],
+      bx + 0.26,
+      H,
+      -0.12,
+      16,
+    );
   }
 }
 
@@ -143,7 +183,21 @@ export function island(p: Placement, k: Kit): void {
     k.box('blackMetal', (a + b) / 2 - 0.09, (a + b) / 2 + 0.09, H - 0.1, H - 0.088, zBack - 0.02, zBack, 0.004);
   }
   // Fruit bowl and a cookbook.
-  k.lathe('ceramic', [[0, 0], [0.12, 0], [0.15, 0.07], [0.14, 0.075], [0.11, 0.015], [0, 0.015]], -w / 4, H, 0, 32);
+  k.lathe(
+    'ceramic',
+    [
+      [0, 0],
+      [0.12, 0],
+      [0.15, 0.07],
+      [0.14, 0.075],
+      [0.11, 0.015],
+      [0, 0.015],
+    ],
+    -w / 4,
+    H,
+    0,
+    32,
+  );
   k.sphere('fruitOrange', 0.04, -w / 4 - 0.04, H + 0.05, 0.02);
   k.sphere('fruitOrange', 0.04, -w / 4 + 0.05, H + 0.05, -0.02);
   k.sphere('fruitGreen', 0.037, -w / 4, H + 0.06, 0.06);

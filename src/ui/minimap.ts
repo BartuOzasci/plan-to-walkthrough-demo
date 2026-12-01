@@ -6,7 +6,8 @@
  * In the large map, clicking a room teleports there (when the cursor is free).
  */
 import { CONFIG } from '../config';
-import { entityLinework, type DxfEntity } from '../dxf/entities';
+import { type DxfEntity, entityLinework } from '../dxf/entities';
+import { layerRoleOf } from '../dxf/layers';
 import { pointInPoly, type Vec2 } from '../plan/geom';
 import type { PlanModel, Room } from '../plan/model';
 
@@ -44,11 +45,11 @@ export class Minimap {
     private readonly opts: MinimapOptions,
   ) {
     // Linework per role from the DXF layers.
-    const roleOf = new Map<string, LayerRole>();
-    for (const role of CONFIG.minimap.layers) for (const l of CONFIG.dxf.layers[role]) roleOf.set(l.toUpperCase(), role);
+    const wanted = new Set<string>(CONFIG.minimap.layers);
     const byRole = new Map<LayerRole, Vec2[][]>();
     for (const e of entities) {
-      const role = roleOf.get(e.layer.toUpperCase());
+      const r = layerRoleOf(e.layer);
+      const role = r && wanted.has(r) ? (r as LayerRole) : null;
       if (!role || e.kind === 'text' || e.kind === 'dimension' || e.kind === 'unsupported') continue;
       const list = byRole.get(role) ?? [];
       list.push(...entityLinework(e, 8));

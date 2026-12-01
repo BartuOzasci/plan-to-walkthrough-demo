@@ -10,11 +10,13 @@ import * as THREE from 'three';
 import { CONFIG, type MaterialKey } from '../config';
 import {
   add,
+  type BoundaryEdge,
   boundaryEdges,
   clipHalfPlane,
   difference,
   dot,
   lerp,
+  type Poly,
   pointInPoly,
   pointInRing,
   polyFromRing,
@@ -22,8 +24,6 @@ import {
   scale,
   sub,
   union,
-  type BoundaryEdge,
-  type Poly,
   type Vec2,
 } from '../plan/geom';
 import type { Opening, PlanModel, RegionRef, Room } from '../plan/model';

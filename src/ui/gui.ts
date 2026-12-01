@@ -6,11 +6,12 @@ import type { PointerLockControls } from 'three/addons/controls/PointerLockContr
 import type { Building } from '../build/building';
 import type { Lighting } from '../build/lights';
 import type { MaterialLibrary } from '../build/materials';
-import type { AdaptiveResolution } from '../render/adaptive';
-import type { PostProcessing } from '../render/post';
 import { CONFIG } from '../config';
 import type { OrbitView } from '../controls/orbit';
 import type { Player } from '../controls/player';
+import { layerRoleOf } from '../dxf/layers';
+import type { AdaptiveResolution } from '../render/adaptive';
+import type { PostProcessing } from '../render/post';
 import type { ValidationPanel } from './validation';
 
 export interface GuiContext {
@@ -32,6 +33,8 @@ export interface GuiContext {
   adaptive: () => AdaptiveResolution;
   /** Show render statistics next to the fps. */
   onStats: (on: boolean) => void;
+  /** Mouse: drag to look (false) or pointer lock (true). */
+  onPointerLock: (on: boolean) => void;
 }
 
 /** "13.5" → "13:30". */
@@ -61,6 +64,7 @@ export interface GuiState {
   textures: boolean;
   adaptiveResolution: boolean;
   stats: boolean;
+  pointerLock: boolean;
 }
 
 export function createGui(ctx: GuiContext): { gui: GUI; state: GuiState; sync: () => void } {
@@ -79,7 +83,7 @@ export function createGui(ctx: GuiContext): { gui: GUI; state: GuiState; sync: (
     roomLabels: building.overlay('roomLabels'),
     openingLabels: building.overlay('openingLabels'),
     unclassified: building.overlay('unclassified'),
-    layers: Object.fromEntries(layerNames.map((l) => [l, CONFIG.dxf.layers.furniture.includes(l)])),
+    layers: Object.fromEntries(layerNames.map((l) => [l, layerRoleOf(l) === 'furniture'])),
     hour: lighting.currentHour,
     autoLights: lighting.autoInterior,
     roomBrightness: 1,
@@ -87,6 +91,7 @@ export function createGui(ctx: GuiContext): { gui: GUI; state: GuiState; sync: (
     textures: materials.texturesEnabled,
     adaptiveResolution: CONFIG.performance.adaptiveResolution,
     stats: false,
+    pointerLock: CONFIG.player.lookMode === 'pointerlock',
   };
 
   const gui = new GUI({ title: 'Settings' });
@@ -99,6 +104,10 @@ export function createGui(ctx: GuiContext): { gui: GUI; state: GuiState; sync: (
     .name('Fly / noclip (F)')
     .onChange((v: boolean) => player.setFly(v))
     .listen();
+  walk
+    .add(state, 'pointerLock')
+    .name('Capture mouse (else drag to look)')
+    .onChange((v: boolean) => ctx.onPointerLock(v));
   walk
     .add(state, 'headBob')
     .name('Head-bob')
@@ -206,13 +215,34 @@ export function createGui(ctx: GuiContext): { gui: GUI; state: GuiState; sync: (
     .add(state, 'textures')
     .name('PBR textures')
     .onChange((v: boolean) => materials.setTexturesEnabled(v));
-  render.add(ps, 'enabled').name('Post-processing').onChange(() => post.rebuild());
-  render.add(ps, 'ao').name('Ambient occlusion (N8AO)').onChange(() => post.rebuild());
-  render.add(ps, 'aoIntensity', 0, 6, 0.1).name('AO intensity').onChange(() => post.applyLive());
-  render.add(ps, 'aoRadius', 0.1, 2, 0.05).name('AO radius (m)').onChange(() => post.applyLive());
-  render.add(ps, 'bloom').name('Bloom').onChange(() => post.rebuild());
-  render.add(ps, 'bloomIntensity', 0, 3, 0.05).name('Bloom intensity').onChange(() => post.applyLive());
-  render.add(ps, 'smaa').name('SMAA').onChange(() => post.rebuild());
+  render
+    .add(ps, 'enabled')
+    .name('Post-processing')
+    .onChange(() => post.rebuild());
+  render
+    .add(ps, 'ao')
+    .name('Ambient occlusion (N8AO)')
+    .onChange(() => post.rebuild());
+  render
+    .add(ps, 'aoIntensity', 0, 6, 0.1)
+    .name('AO intensity')
+    .onChange(() => post.applyLive());
+  render
+    .add(ps, 'aoRadius', 0.1, 2, 0.05)
+    .name('AO radius (m)')
+    .onChange(() => post.applyLive());
+  render
+    .add(ps, 'bloom')
+    .name('Bloom')
+    .onChange(() => post.rebuild());
+  render
+    .add(ps, 'bloomIntensity', 0, 3, 0.05)
+    .name('Bloom intensity')
+    .onChange(() => post.applyLive());
+  render
+    .add(ps, 'smaa')
+    .name('SMAA')
+    .onChange(() => post.rebuild());
   render
     .add(state, 'adaptiveResolution')
     .name(`Adaptive resolution (${CONFIG.performance.targetFps} fps)`)

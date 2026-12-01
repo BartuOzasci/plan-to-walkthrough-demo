@@ -23,18 +23,18 @@ import { Interactor } from './controls/interact';
 import { ModeController } from './controls/modes';
 import { OrbitView } from './controls/orbit';
 import { Player, PlayerMarker } from './controls/player';
+import { findTeleportSpot } from './controls/teleport';
 import { loadDxf, logLayerCounts } from './dxf/load';
 import { analyzePlan } from './plan/analyze';
 import { fmt, rectCenter } from './plan/geom';
-import { zoneAt, type PlanModel } from './plan/model';
-import { formatReport, logReport, validatePlan, type ValidationReport } from './plan/validate';
+import { type PlanModel, zoneAt } from './plan/model';
+import { formatReport, hasReferenceFacts, logReport, reportFor, type ValidationReport } from './plan/validate';
 import { AdaptiveResolution } from './render/adaptive';
 import { PostProcessing } from './render/post';
-import { findTeleportSpot } from './controls/teleport';
-import { Minimap } from './ui/minimap';
 import { clock, createGui } from './ui/gui';
 import { Hud } from './ui/hud';
 import { Loading, nextFrame } from './ui/loading';
+import { Minimap } from './ui/minimap';
 import { StartScreen } from './ui/start';
 import { ValidationPanel } from './ui/validation';
 
@@ -85,6 +85,15 @@ async function main(): Promise<void> {
   renderer.domElement.className = 'view';
   renderer.domElement.tabIndex = 0;
   document.body.appendChild(renderer.domElement);
+  // A lost GPU context (driver reset, GPU switch) cannot be recovered cleanly: offer a reload.
+  renderer.domElement.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    const box = document.createElement('div');
+    box.className = 'context-lost';
+    box.innerHTML = '<p>The graphics context was lost (GPU reset).</p><button>Reload</button>';
+    box.querySelector('button')?.addEventListener('click', () => window.location.reload());
+    document.body.appendChild(box);
+  });
 
   const labels = new CSS2DRenderer();
   labels.setSize(window.innerWidth, window.innerHeight);
@@ -98,12 +107,15 @@ async function main(): Promise<void> {
   // `?dxf=other.dxf` loads another drawing from /public (file names only).
   const requested = new URLSearchParams(window.location.search).get('dxf');
   const file = requested && /^[\w.-]+\.dxf$/i.test(requested) ? requested : CONFIG.dxf.file;
-  const load = await loadDxf(`${import.meta.env.BASE_URL}${file}`);
+  // The fact-based fallback only stands in for the sample drawing; other files must load.
+  const load = await loadDxf(`${import.meta.env.BASE_URL}${file}`, file === CONFIG.dxf.file);
   logLayerCounts(load);
   loading.set('Analysing the plan…');
   await nextFrame();
   const plan = analyzePlan(load);
-  const report = validatePlan(plan, load);
+  document.title = `${plan.title} — Plan to Walkthrough`;
+  const report = reportFor(plan, load);
+  for (const m of load.messages) console.info(`[dxf] ${m}`);
   logReport(report);
   console.log(formatReport(report));
   for (const w of plan.warnings) console.warn(`[plan] ${w}`);
@@ -132,7 +144,9 @@ async function main(): Promise<void> {
   const sky = new SkySystem(scene, renderer, plan, materials);
   console.log(`[sky] ${await sky.loadHdri()}`);
   const lighting = new Lighting(scene, plan, building.ceiling, materials, sky, renderer);
-  console.log(`[lights] sun + hemisphere, ${lighting.windows.length} window lights, ${lighting.roomLightCount} room lights in ${lighting.zones.length} zones: ${lighting.zones.map((z) => `${z.label} ×${z.lights.length}`).join(', ')}`);
+  console.log(
+    `[lights] sun + hemisphere, ${lighting.windows.length} window lights, ${lighting.roomLightCount} room lights in ${lighting.zones.length} zones: ${lighting.zones.map((z) => `${z.label} ×${z.lights.length}`).join(', ')}`,
+  );
   const post = new PostProcessing(renderer, scene, camera);
   console.log(`[post] ${post.describe()}`);
   console.log(`[build] ${building.stats.meshes} meshes, ${building.stats.triangles.toLocaleString()} triangles, ${building.stats.buildMs} ms`);
@@ -196,6 +210,8 @@ async function main(): Promise<void> {
     title: plan.title,
     subtitle,
     validation: report.totals,
+    validationLabel: report.label,
+    samples: CONFIG.dxf.samples.map((s) => ({ ...s, current: s.file === file })),
     onWalk: () => modes?.walk(),
     onDollhouse: () => modes?.dollhouse(),
     onValidation: () => validation.toggle(),
@@ -217,8 +233,10 @@ async function main(): Promise<void> {
     onTimeChange: () => updateInfo(),
     adaptive: () => adaptive,
     onStats: (on) => (showStats = on),
+    onPointerLock: (on) => modes?.setLookMode(on ? 'pointerlock' : 'drag'),
   });
-  hud.setValidation(report.totals, () => validation.toggle());
+  hud.setValidation(report.totals, () => validation.toggle(), report.label);
+  if (!hasReferenceFacts(load)) console.info(`[validate] ${file}: no reference facts — showing what was detected`);
   modes = new ModeController({
     camera,
     dom: renderer.domElement,

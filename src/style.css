@@ -182,7 +182,11 @@ kbd {
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-bottom-width: 2px;
   color: var(--text);
-  font: 600 11px/1.5 ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font:
+    600 11px / 1.5 ui-monospace,
+    'Cascadia Mono',
+    Consolas,
+    monospace;
   text-align: center;
 }
 kbd:first-child {
@@ -301,6 +305,13 @@ kbd:first-child {
   font-size: 12px;
 }
 
+canvas.view.drag-look {
+  cursor: grab;
+}
+canvas.view.dragging {
+  cursor: grabbing;
+}
+
 .hud-toast {
   position: fixed;
   left: 50%;
@@ -336,7 +347,11 @@ kbd:first-child {
   border-radius: 6px;
   background: rgba(16, 19, 25, 0.55);
   color: var(--muted);
-  font: 600 11px/1.4 ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font:
+    600 11px / 1.4 ui-monospace,
+    'Cascadia Mono',
+    Consolas,
+    monospace;
   pointer-events: none;
 }
 
@@ -681,4 +696,45 @@ ul.warn li {
 }
 .fade-flash.on {
   opacity: 1;
+}
+
+.context-lost {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-content: center;
+  gap: 12px;
+  text-align: center;
+  background: rgba(13, 15, 19, 0.92);
+}
+.context-lost button {
+  justify-self: center;
+}
+
+/* ---- sample plans on the start screen ----------------------------------------------------- */
+.samples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 12px;
+}
+.samples-title {
+  color: var(--muted);
+  margin-right: 2px;
+}
+.samples .sample {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  color: inherit;
+  text-decoration: none;
+}
+.samples a.sample:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.samples .sample.current {
+  background: rgba(255, 255, 255, 0.12);
 }

@@ -141,23 +141,49 @@ export interface FinishBand {
   material: MaterialKey;
 }
 
+/** DXF layer names per semantic role (exact, case-insensitive). */
+const LAYER_ROLES = {
+  walls: ['A-DUVAR'],
+  wallHatch: ['A-DUVAR-TARAMA'],
+  doors: ['A-KAPI'],
+  windows: ['A-PENCERE'],
+  furniture: ['A-MOBILYA'],
+  text: ['A-METIN'],
+  balcony: ['A-BALKON'],
+  axes: ['A-AKS'],
+  dimensions: ['A-OLCU'],
+  titleBlock: ['A-ANTET'],
+};
+
 export const CONFIG = {
   dxf: {
     /** File in /public, fetched at runtime. */
     file: '2plus1_kat_plani.dxf',
     /** Semantic role → DXF layer names (case-insensitive). */
-    layers: {
-      walls: ['A-DUVAR'],
-      wallHatch: ['A-DUVAR-TARAMA'],
-      doors: ['A-KAPI'],
-      windows: ['A-PENCERE'],
-      furniture: ['A-MOBILYA'],
-      text: ['A-METIN'],
-      balcony: ['A-BALKON'],
-      axes: ['A-AKS'],
-      dimensions: ['A-OLCU'],
-      titleBlock: ['A-ANTET'],
-    },
+    layers: LAYER_ROLES as Record<keyof typeof LAYER_ROLES, string[]>,
+    /** Other drawings in /public offered on the start screen (?dxf=…). */
+    samples: [
+      { file: '2plus1_kat_plani.dxf', label: '2+1 · Turkish layers' },
+      { file: 'sample_1plus1_blocks.dxf', label: '1+1 · blocks, English layers' },
+    ],
+    /**
+     * Layers not listed above are matched by the words of their name (first match wins, in this
+     * order; a word matches when it starts with the keyword). Dimensions and title block come
+     * first so "A-ANNO-DIMS" is not taken for room text.
+     */
+    autoDetectLayers: true,
+    layerKeywords: [
+      ['titleBlock', ['ANTET', 'TITL', 'BORDER', 'SHEET', 'PAFTA']],
+      ['dimensions', ['OLCU', 'ÖLÇÜ', 'DIM', 'KOT']],
+      ['axes', ['AKS', 'GRID', 'AXIS', 'AXES']],
+      ['wallHatch', ['TARAMA', 'HATCH', 'PATT', 'POCHE']],
+      ['walls', ['DUVAR', 'WALL', 'PERDE', 'KOLON', 'COLS', 'COLUMN']],
+      ['doors', ['KAPI', 'DOOR']],
+      ['windows', ['PENCERE', 'WIND', 'GLAZ']],
+      ['balcony', ['BALKON', 'BALC', 'TERAS', 'TERR']],
+      ['furniture', ['MOBILYA', 'MOBİLYA', 'FURN', 'EQPM', 'EQUIP', 'FIXT', 'SANITARY', 'VITRIFIYE']],
+      ['text', ['METIN', 'METİN', 'YAZI', 'TEXT', 'ANNO', 'IDEN', 'NAME', 'ROOM', 'MAHAL']],
+    ] as [keyof typeof LAYER_ROLES, string[]][],
     /** Tessellation of bulges / arcs / ellipses: segments per 90°. */
     arcSegmentsPerQuarter: 12,
     /** Units assumed when $INSUNITS is 0 (unitless). 6 = metres. */
@@ -371,6 +397,13 @@ export const CONFIG = {
     strideLength: 0.72,
     /** PointerLockControls.pointerSpeed. */
     mouseSensitivity: 1.0,
+    /**
+     * 'drag': look around by dragging with the left mouse button (the cursor stays free).
+     * 'pointerlock': a click captures the mouse and every movement turns the view.
+     */
+    lookMode: 'drag' as 'drag' | 'pointerlock',
+    /** Drag look: radians per pixel (× mouse sensitivity). */
+    dragSensitivity: 0.0045,
     /** Physics substeps per second (capped per frame). */
     substepRate: 120,
     maxSubsteps: 8,

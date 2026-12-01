@@ -85,7 +85,16 @@ export class TextureLibrary {
               fromFile(entry.roughness, false),
               entry.emissive ? fromFile(entry.emissive, true) : Promise.resolve(null),
             ]);
-            lib.sets.set(key, { key, color, normal, roughness, emissive, metres: entry.metres ?? PROCEDURAL[key].metres, tinted: entry.tinted ?? PROCEDURAL[key].tinted, source: 'file' });
+            lib.sets.set(key, {
+              key,
+              color,
+              normal,
+              roughness,
+              emissive,
+              metres: entry.metres ?? PROCEDURAL[key].metres,
+              tinted: entry.tinted ?? PROCEDURAL[key].tinted,
+              source: 'file',
+            });
             lib.report.push({ key, source: 'file' });
             return;
           } catch (err) {

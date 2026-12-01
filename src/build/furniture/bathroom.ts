@@ -30,7 +30,13 @@ export function bathtub(p: Placement, k: Kit): void {
   const h = F().bathtub.height;
   const inset = 0.075;
   const outer = new THREE.Shape(roundedRect(-w / 2, -d / 2, w / 2, d / 2, 0.03).getPoints(6));
-  outer.holes.push(new THREE.Path(roundedRect(-w / 2 + inset, -d / 2 + inset, w / 2 - inset, d / 2 - inset, 0.2).getPoints(10).reverse()));
+  outer.holes.push(
+    new THREE.Path(
+      roundedRect(-w / 2 + inset, -d / 2 + inset, w / 2 - inset, d / 2 - inset, 0.2)
+        .getPoints(10)
+        .reverse(),
+    ),
+  );
   const shell = new THREE.ExtrudeGeometry(outer, { depth: h, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.008, bevelSegments: 2, curveSegments: 10 });
   k.add(shell, 'ceramic', 0, 0, 0, { rx: -Math.PI / 2 });
   k.box('ceramic', -w / 2 + inset, w / 2 - inset, 0.1, 0.13, -d / 2 + inset, d / 2 - inset, 0.06);
@@ -60,7 +66,23 @@ export function wc(p: Placement, k: Kit): void {
   const bz = (z0 + tankD + d / 2) / 2;
   const a = w / 2;
   const b = (d / 2 - (z0 + tankD)) / 2;
-  k.lathe('ceramic', [[0, 0], [0.55, 0], [0.62, 0.18], [0.86, 0.3], [1, W.seat - 0.03], [0.9, W.seat - 0.02], [0, W.seat - 0.06]], 0, 0, bz, 32, { sx: a, sz: b });
+  k.lathe(
+    'ceramic',
+    [
+      [0, 0],
+      [0.55, 0],
+      [0.62, 0.18],
+      [0.86, 0.3],
+      [1, W.seat - 0.03],
+      [0.9, W.seat - 0.02],
+      [0, W.seat - 0.06],
+    ],
+    0,
+    0,
+    bz,
+    32,
+    { sx: a, sz: b },
+  );
   k.box('ceramic', -0.08, 0.08, 0.1, 0.38, z0 + tankD - 0.04, bz, 0.03);
   k.torus('whiteLacquer', 0.84, 0.1, 0, W.seat - 0.005, bz, { rx: Math.PI / 2, sx: a, sy: b });
   k.cyl('whiteLacquer', 1, 1, 0.018, 0, W.seat + 0.012, bz, 32, { sx: a * 0.98, sz: b * 0.98 });
@@ -79,7 +101,23 @@ export function vanity(p: Placement, k: Kit): void {
     k.box('brass', -0.08, 0.08, y1 - 0.04, y1 - 0.03, d / 2, d / 2 + 0.015, 0.003);
   }
   k.box('worktop', -w / 2 - 0.01, w / 2 + 0.01, V.height - 0.03, V.height, -d / 2, d / 2 + 0.01, 0.004);
-  k.lathe('ceramic', [[0, 0], [0.13, 0], [0.19, 0.06], [0.2, 0.14], [0.19, 0.145], [0.17, 0.06], [0.04, 0.02], [0, 0.02]], 0, V.height, 0.02, 36);
+  k.lathe(
+    'ceramic',
+    [
+      [0, 0],
+      [0.13, 0],
+      [0.19, 0.06],
+      [0.2, 0.14],
+      [0.19, 0.145],
+      [0.17, 0.06],
+      [0.04, 0.02],
+      [0, 0.02],
+    ],
+    0,
+    V.height,
+    0.02,
+    36,
+  );
   k.cyl('chrome', 0.016, 0.02, 0.3, 0, V.height, -d / 2 + 0.06, 16);
   k.rod('chrome', 0.01, 0.16, 0, V.height + 0.3, -d / 2 + 0.13, { rx: Math.PI / 2 });
   k.cyl('ceramic', 0.03, 0.03, 0.12, w / 2 - 0.08, V.height, -d / 2 + 0.08, 16);
@@ -113,7 +151,21 @@ export function shoeCabinet(p: Placement, k: Kit): void {
     k.box('whiteLacquer', a, b, 0.12, h - 0.03, d / 2 - 0.018, d / 2, 0.004);
     k.box('brass', (a + b) / 2 - 0.05, (a + b) / 2 + 0.05, h - 0.07, h - 0.06, d / 2, d / 2 + 0.014, 0.003);
   }
-  k.lathe('ceramic', [[0, 0], [0.09, 0], [0.11, 0.04], [0.1, 0.045], [0.08, 0.01], [0, 0.01]], -w / 4, h, 0, 24);
+  k.lathe(
+    'ceramic',
+    [
+      [0, 0],
+      [0.09, 0],
+      [0.11, 0.04],
+      [0.1, 0.045],
+      [0.08, 0.01],
+      [0, 0.01],
+    ],
+    -w / 4,
+    h,
+    0,
+    24,
+  );
   pottedPlantOnTop(k, w / 4, h, -0.02);
   // Round mirror on the wall above.
   k.cyl('mirror', 0.34, 0.34, 0.008, 0, 1.6, zWall + 0.02, 48, { rx: Math.PI / 2, shadow: false });
@@ -121,7 +173,19 @@ export function shoeCabinet(p: Placement, k: Kit): void {
 }
 
 function pottedPlantOnTop(k: Kit, x: number, y0: number, z: number): void {
-  k.lathe('potWhite', [[0, 0], [0.05, 0], [0.065, 0.1], [0, 0.095]], x, y0, z, 20);
+  k.lathe(
+    'potWhite',
+    [
+      [0, 0],
+      [0.05, 0],
+      [0.065, 0.1],
+      [0, 0.095],
+    ],
+    x,
+    y0,
+    z,
+    20,
+  );
   for (let i = 0; i < 6; i++) k.sphere(i % 2 ? 'leaf' : 'leafLight', 0.05, x + Math.cos(i) * 0.04, y0 + 0.14 + (i % 3) * 0.03, z + Math.sin(i) * 0.04, { sy: 0.7 });
 }
 
@@ -147,4 +211,3 @@ export function coatRack(p: Placement, k: Kit): void {
   }
   k.boxC('accentMustard', 0.09, 0.7, 0.03, -w / 2 + (1.5 * w) / hooks, y - 0.33, zb + 0.085, 0.012);
 }
-

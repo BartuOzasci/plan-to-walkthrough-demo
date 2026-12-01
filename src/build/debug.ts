@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { CONFIG } from '../config';
-import { entityLinework, type DxfEntity } from '../dxf/entities';
+import { type DxfEntity, entityLinework } from '../dxf/entities';
 import { fmt, type Vec2 } from '../plan/geom';
 import type { Opening, PlanModel } from '../plan/model';
 import { world } from './meshkit';

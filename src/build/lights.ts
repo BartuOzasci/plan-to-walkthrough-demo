@@ -12,11 +12,11 @@
 import * as THREE from 'three';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { CONFIG } from '../config';
-import { polyArea, pointInPoly, type Poly, type Ring, type Vec2 } from '../plan/geom';
+import { type Poly, pointInPoly, polyArea, type Ring, type Vec2 } from '../plan/geom';
 import type { PlanModel, Room, Zone } from '../plan/model';
 import type { CeilingBuild } from './ceiling';
-import type { MaterialLibrary } from './materials';
 import { MASK_BOXES } from './lightmask';
+import type { MaterialLibrary } from './materials';
 import type { SkyState, SkySystem } from './sky';
 
 const DEG = Math.PI / 180;
@@ -25,8 +25,8 @@ const smooth = (a: number, b: number, x: number): number => THREE.MathUtils.smoo
 /** Black-body colour (Tanner Helland's fit), 1000–40000 K. */
 export function kelvin(k: number, out = new THREE.Color()): THREE.Color {
   const t = k / 100;
-  const r = t <= 66 ? 255 : 329.698727446 * Math.pow(t - 60, -0.1332047592);
-  const g = t <= 66 ? 99.4708025861 * Math.log(t) - 161.1195681661 : 288.1221695283 * Math.pow(t - 60, -0.0755148492);
+  const r = t <= 66 ? 255 : 329.698727446 * (t - 60) ** -0.1332047592;
+  const g = t <= 66 ? 99.4708025861 * Math.log(t) - 161.1195681661 : 288.1221695283 * (t - 60) ** -0.0755148492;
   const b = t >= 66 ? 255 : t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307;
   return out.setRGB(THREE.MathUtils.clamp(r, 0, 255) / 255, THREE.MathUtils.clamp(g, 0, 255) / 255, THREE.MathUtils.clamp(b, 0, 255) / 255, THREE.SRGBColorSpace);
 }
@@ -39,7 +39,7 @@ export function solarPosition(hour: number, latitudeDeg: number, dayOfYear: numb
   const sinEl = Math.sin(phi) * Math.sin(decl) + Math.cos(phi) * Math.cos(decl) * Math.cos(H);
   const el = Math.asin(THREE.MathUtils.clamp(sinEl, -1, 1));
   const az = Math.atan2(-Math.cos(decl) * Math.sin(H), Math.sin(decl) * Math.cos(phi) - Math.cos(decl) * Math.cos(H) * Math.sin(phi));
-  return { elevation: el / DEG, bearing: ((az / DEG) % 360 + 360) % 360 };
+  return { elevation: el / DEG, bearing: (((az / DEG) % 360) + 360) % 360 };
 }
 
 /** Axis-aligned rectangles covering an (orthogonal) ring: vertical strips, merged. */
@@ -61,7 +61,8 @@ export function ringRects(ring: Ring): { x0: number; y0: number; x1: number; y1:
     const iv: [number, number][] = [];
     for (let k = 0; k + 1 < ys.length; k += 2) iv.push([ys[k], ys[k + 1]]);
     const prev = strips[strips.length - 1];
-    const same = prev && Math.abs(prev.x1 - x0) < 1e-6 && prev.iv.length === iv.length && prev.iv.every((p, k) => Math.abs(p[0] - iv[k][0]) < 1e-4 && Math.abs(p[1] - iv[k][1]) < 1e-4);
+    const same =
+      prev && Math.abs(prev.x1 - x0) < 1e-6 && prev.iv.length === iv.length && prev.iv.every((p, k) => Math.abs(p[0] - iv[k][0]) < 1e-4 && Math.abs(p[1] - iv[k][1]) < 1e-4);
     if (same) prev.x1 = x1;
     else strips.push({ x0, x1, iv });
   }
@@ -236,7 +237,7 @@ export class Lighting {
       if (!p.spots.length) continue;
       const bb = p.zone.polys.flatMap((q) => q.outer);
       const half = Math.hypot(Math.max(...bb.map((q) => q.x)) - Math.min(...bb.map((q) => q.x)), Math.max(...bb.map((q) => q.y)) - Math.min(...bb.map((q) => q.y))) / 2;
-      const base = (R.intensity * Math.sqrt(Math.max(4, p.area) / 12)) / Math.sqrt(p.spots.length) * (p.room.exterior ? 0.5 : 1);
+      const base = ((R.intensity * Math.sqrt(Math.max(4, p.area) / 12)) / Math.sqrt(p.spots.length)) * (p.room.exterior ? 0.5 : 1);
       const lights = p.spots.map((s, i) => {
         const l = new THREE.PointLight(color, 0, R.reach * half + 1, R.decay);
         l.name = `room-light:${p.zone.id}:${i}`;
@@ -244,7 +245,16 @@ export class Lighting {
         this.group.add(l);
         return { light: l, base };
       });
-      this.zones.push({ id: p.zone.id, label: p.room.zones.length > 1 ? `${p.room.name} · ${p.zone.label}` : p.room.name, room: p.room, zone: p.zone, lights, on: false, manual: false, level: 0 });
+      this.zones.push({
+        id: p.zone.id,
+        label: p.room.zones.length > 1 ? `${p.room.name} · ${p.zone.label}` : p.room.name,
+        room: p.room,
+        zone: p.zone,
+        lights,
+        on: false,
+        manual: false,
+        level: 0,
+      });
     }
   }
 
@@ -300,7 +310,8 @@ export class Lighting {
       .lerp(new THREE.Color('#e9b78c'), (1 - smooth(2, 14, elevation)) * smooth(-6, 2, elevation))
       .lerp(new THREE.Color(CONFIG.sky.nightHorizon).multiplyScalar(0.6), night);
     const ex = L.exposure;
-    const exposure = elevation > 6 ? ex.day : elevation > -6 ? ex.dusk + (ex.day - ex.dusk) * smooth(-6, 6, elevation) : ex.night + (ex.dusk - ex.night) * smooth(-14, -6, elevation);
+    const exposure =
+      elevation > 6 ? ex.day : elevation > -6 ? ex.dusk + (ex.day - ex.dusk) * smooth(-6, 6, elevation) : ex.night + (ex.dusk - ex.night) * smooth(-14, -6, elevation);
     return { hour, elevation, bearing, sunDir, daylight, night, horizon, exposure };
   }
 
@@ -347,7 +358,9 @@ export class Lighting {
 
     // Window light: sky colour; brighter on the sun side.
     const W = L.windowLight;
-    const skyCol = new THREE.Color(W.colorDay).lerp(new THREE.Color(W.colorLow), (1 - smooth(4, 18, st.elevation)) * smooth(-5, 3, st.elevation)).lerp(new THREE.Color(W.colorDusk), 1 - smooth(-8, 0, st.elevation));
+    const skyCol = new THREE.Color(W.colorDay)
+      .lerp(new THREE.Color(W.colorLow), (1 - smooth(4, 18, st.elevation)) * smooth(-5, 3, st.elevation))
+      .lerp(new THREE.Color(W.colorDusk), 1 - smooth(-8, 0, st.elevation));
     const horiz = new THREE.Vector3(st.sunDir.x, 0, st.sunDir.z).normalize();
     for (const w of this.windows) {
       const facing = Math.max(0, w.outward.dot(horiz)) * sunUp;

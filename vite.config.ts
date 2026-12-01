@@ -14,9 +14,9 @@ export default defineConfig({
         // Separate, long-cacheable vendor chunks.
         codeSplitting: {
           groups: [
-            { name: 'three', test: /node_modules[\/]three[\/]/ },
-            { name: 'postprocessing', test: /node_modules[\/](postprocessing|n8ao)[\/]/ },
-            { name: 'vendor', test: /node_modules[\/]/ },
+            { name: 'three', test: /node_modules[/]three[/]/ },
+            { name: 'postprocessing', test: /node_modules[/](postprocessing|n8ao)[/]/ },
+            { name: 'vendor', test: /node_modules[/]/ },
           ],
         },
       },

@@ -65,5 +65,7 @@ export function swapInModel(holder: THREE.Group, p: Placement, materials: Materi
       holder.add(obj);
       console.info(`[furniture] ${p.id} ${p.type}: model ${url} fitted to ${p.frame.w.toFixed(2)} × ${p.frame.d.toFixed(2)} m`);
     })
-    .catch((err: unknown) => console.warn(`[furniture] ${p.id} ${p.type}: could not load ${url} (${err instanceof Error ? err.message : String(err)}) — keeping the procedural model`));
+    .catch((err: unknown) =>
+      console.warn(`[furniture] ${p.id} ${p.type}: could not load ${url} (${err instanceof Error ? err.message : String(err)}) — keeping the procedural model`),
+    );
 }

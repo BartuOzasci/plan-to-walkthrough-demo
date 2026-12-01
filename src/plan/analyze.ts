@@ -6,12 +6,13 @@ import { attachGridRefs, classify, type Unclassified } from '../dxf/classify';
 import type { DxfEntity } from '../dxf/entities';
 import type { DxfLoadResult } from '../dxf/load';
 import { planFurniture } from './furniture';
-import { detectGaps, matchGaps, type Gap } from './gaps';
+import { detectGaps, type Gap, matchGaps } from './gaps';
 import {
   add,
   dot,
   fromAngle,
   intersection,
+  type Poly,
   pointInPoly,
   polyFromRect,
   polyFromRing,
@@ -21,7 +22,6 @@ import {
   scale,
   union,
   unionRect,
-  type Poly,
   type Vec2,
 } from './geom';
 import type { DoorOpening, Opening, OpeningSide, PassageOpening, PlanModel, RegionRef, Room, WallSide, WindowOpening } from './model';
@@ -261,7 +261,10 @@ export function analyzePlan(load: DxfLoadResult): PlanModel {
     spawn = { position: add(facePoint, scale(inward, CONFIG.spawn.insetFromDoor)), facing: inward };
   } else warnings.push('No entrance door found — no spawn point.');
 
-  const title = cls.titleTexts.find((t) => /PLAN/i.test(t)) ?? cls.titleTexts[0] ?? '2+1 Apartment';
+  // Without a title block: "<bedrooms>+<living rooms> apartment" (the Turkish room-count convention).
+  const bedrooms = rooms.filter((r) => r.type === 'bedroom').length;
+  const livings = rooms.filter((r) => r.type === 'living').length;
+  const title = cls.titleTexts.find((t) => /PLAN/i.test(t)) ?? cls.titleTexts[0] ?? `${bedrooms}+${livings} apartment`;
 
   // Sanity: openings must lie inside the envelope.
   for (const o of openings) {

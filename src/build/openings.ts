@@ -9,7 +9,7 @@ import { CONFIG, type MaterialKey } from '../config';
 import { add, dot, scale, sub } from '../plan/geom';
 import type { DoorOpening, PlanModel, WindowOpening } from '../plan/model';
 import type { MaterialLibrary } from './materials';
-import { mergeChildren, MeshBuilder, world, yawOf } from './meshkit';
+import { MeshBuilder, mergeChildren, world, yawOf } from './meshkit';
 
 // ---------------------------------------------------------------------------------------------
 // Windows

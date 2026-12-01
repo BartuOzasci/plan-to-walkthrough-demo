@@ -8,17 +8,17 @@ import {
   angleOf,
   difference,
   fromAngle,
+  type Poly,
   pointInPoly,
   pointInRing,
   polyArea,
   polyFromRect,
+  type Rect,
   rectToRing,
   scale,
   union,
-  wrapAngle,
-  type Poly,
-  type Rect,
   type Vec2,
+  wrapAngle,
 } from '../plan/geom';
 import type { DxfEntity } from './entities';
 import { FACTS } from './facts';
@@ -101,7 +101,10 @@ export function synthesizeEntitiesFromFacts(): DxfEntity[] {
     const sd = solveDoor(d.hinge, d.width, walls, [...roomRects, ...balconyRect]);
     if (sd) doors.push(sd);
   }
-  walls = difference(walls, doors.map((d) => polyFromRect(d.rect)));
+  walls = difference(
+    walls,
+    doors.map((d) => polyFromRect(d.rect)),
+  );
   walls = union(walls).filter((w) => polyArea(w) > 1e-4);
 
   for (const w of walls) {
@@ -112,16 +115,57 @@ export function synthesizeEntitiesFromFacts(): DxfEntity[] {
   for (const d of doors) {
     const ccw = wrapAngle(d.open - d.closed) > 0;
     out.push({ handle: nextHandle(), layer: L.doors[0], dxfType: 'LINE', kind: 'line', a: d.hinge, b: add(d.hinge, scale(fromAngle(d.open), d.width)) });
-    out.push({ handle: nextHandle(), layer: L.doors[0], dxfType: 'ARC', kind: 'arc', center: d.hinge, radius: d.width, startAngle: ccw ? d.closed : d.open, endAngle: ccw ? d.open : d.closed });
+    out.push({
+      handle: nextHandle(),
+      layer: L.doors[0],
+      dxfType: 'ARC',
+      kind: 'arc',
+      center: d.hinge,
+      radius: d.width,
+      startAngle: ccw ? d.closed : d.open,
+      endAngle: ccw ? d.open : d.closed,
+    });
   }
   // Windows: three parallel lines (faces + glass) and two jamb lines.
   for (const w of windowRects) {
     const horizontal = w.x1 - w.x0 > w.y1 - w.y0;
     const lines: [Vec2, Vec2][] = horizontal
-      ? [0, 0.5, 1].map((f) => [{ x: w.x0, y: w.y0 + (w.y1 - w.y0) * f }, { x: w.x1, y: w.y0 + (w.y1 - w.y0) * f }] as [Vec2, Vec2])
-      : [0, 0.5, 1].map((f) => [{ x: w.x0 + (w.x1 - w.x0) * f, y: w.y0 }, { x: w.x0 + (w.x1 - w.x0) * f, y: w.y1 }] as [Vec2, Vec2]);
-    lines.push(horizontal ? [{ x: w.x0, y: w.y0 }, { x: w.x0, y: w.y1 }] : [{ x: w.x0, y: w.y0 }, { x: w.x1, y: w.y0 }]);
-    lines.push(horizontal ? [{ x: w.x1, y: w.y0 }, { x: w.x1, y: w.y1 }] : [{ x: w.x0, y: w.y1 }, { x: w.x1, y: w.y1 }]);
+      ? [0, 0.5, 1].map(
+          (f) =>
+            [
+              { x: w.x0, y: w.y0 + (w.y1 - w.y0) * f },
+              { x: w.x1, y: w.y0 + (w.y1 - w.y0) * f },
+            ] as [Vec2, Vec2],
+        )
+      : [0, 0.5, 1].map(
+          (f) =>
+            [
+              { x: w.x0 + (w.x1 - w.x0) * f, y: w.y0 },
+              { x: w.x0 + (w.x1 - w.x0) * f, y: w.y1 },
+            ] as [Vec2, Vec2],
+        );
+    lines.push(
+      horizontal
+        ? [
+            { x: w.x0, y: w.y0 },
+            { x: w.x0, y: w.y1 },
+          ]
+        : [
+            { x: w.x0, y: w.y0 },
+            { x: w.x1, y: w.y0 },
+          ],
+    );
+    lines.push(
+      horizontal
+        ? [
+            { x: w.x1, y: w.y0 },
+            { x: w.x1, y: w.y1 },
+          ]
+        : [
+            { x: w.x0, y: w.y1 },
+            { x: w.x1, y: w.y1 },
+          ],
+    );
     for (const [a, b] of lines) out.push({ handle: nextHandle(), layer: L.windows[0], dxfType: 'LINE', kind: 'line', a, b });
   }
   // Room names and areas.
@@ -130,13 +174,32 @@ export function synthesizeEntitiesFromFacts(): DxfEntity[] {
     const c = { x: (biggest.x0 + biggest.x1) / 2, y: (biggest.y0 + biggest.y1) / 2 };
     const area = room.boxes.reduce((s, b) => s + (b.x1 - b.x0) * (b.y1 - b.y0), 0);
     out.push({ handle: nextHandle(), layer: L.text[0], dxfType: 'TEXT', kind: 'text', position: { x: c.x, y: c.y + 0.15 }, text: room.name, height: 0.2, rotationDeg: 0 });
-    out.push({ handle: nextHandle(), layer: L.text[0], dxfType: 'TEXT', kind: 'text', position: { x: c.x, y: c.y - 0.15 }, text: `${area.toFixed(2)} m²`, height: 0.15, rotationDeg: 0 });
+    out.push({
+      handle: nextHandle(),
+      layer: L.text[0],
+      dxfType: 'TEXT',
+      kind: 'text',
+      position: { x: c.x, y: c.y - 0.15 },
+      text: `${area.toFixed(2)} m²`,
+      height: 0.15,
+      rotationDeg: 0,
+    });
   }
   // Balcony: slab edge + parapet inner line (open polylines ending on the facade).
   const s = FACTS.balcony.slab;
   const p = FACTS.balcony.parapet;
-  const slabLine: Vec2[] = [{ x: s.x0, y: s.y1 }, { x: s.x0, y: s.y0 }, { x: s.x1, y: s.y0 }, { x: s.x1, y: s.y1 }];
-  const innerLine: Vec2[] = [{ x: s.x0 + p, y: s.y1 }, { x: s.x0 + p, y: s.y0 + p }, { x: s.x1 - p, y: s.y0 + p }, { x: s.x1 - p, y: s.y1 }];
+  const slabLine: Vec2[] = [
+    { x: s.x0, y: s.y1 },
+    { x: s.x0, y: s.y0 },
+    { x: s.x1, y: s.y0 },
+    { x: s.x1, y: s.y1 },
+  ];
+  const innerLine: Vec2[] = [
+    { x: s.x0 + p, y: s.y1 },
+    { x: s.x0 + p, y: s.y0 + p },
+    { x: s.x1 - p, y: s.y0 + p },
+    { x: s.x1 - p, y: s.y1 },
+  ];
   for (const pts of [slabLine, innerLine]) {
     out.push({ handle: nextHandle(), layer: L.balcony[0], dxfType: 'LWPOLYLINE', kind: 'polyline', closed: false, points: pts, vertices: pts.map((q) => ({ ...q, bulge: 0 })) });
   }
@@ -148,13 +211,32 @@ export function synthesizeEntitiesFromFacts(): DxfEntity[] {
     } else if (f.circle) {
       out.push({ handle: nextHandle(), layer: L.furniture[0], dxfType: 'CIRCLE', kind: 'circle', center: f.circle.center, radius: f.circle.radius });
     } else if (f.ellipse) {
-      out.push({ handle: nextHandle(), layer: L.furniture[0], dxfType: 'ELLIPSE', kind: 'ellipse', center: f.ellipse.center, majorAxis: { x: 0, y: 0.28 }, ratio: 0.65, startParam: 0, endParam: 2 * Math.PI });
+      out.push({
+        handle: nextHandle(),
+        layer: L.furniture[0],
+        dxfType: 'ELLIPSE',
+        kind: 'ellipse',
+        center: f.ellipse.center,
+        majorAxis: { x: 0, y: 0.28 },
+        ratio: 0.65,
+        startParam: 0,
+        endParam: 2 * Math.PI,
+      });
     }
   }
   // Entrance marker outside the entrance door.
   const entrance = FACTS.doors.find((d) => d.type === 'entrance');
   if (entrance) {
-    out.push({ handle: nextHandle(), layer: L.text[0], dxfType: 'TEXT', kind: 'text', position: { x: entrance.hinge.x + entrance.width / 2, y: B.depth + 1.0 }, text: 'GİRİŞ', height: 0.16, rotationDeg: 0 });
+    out.push({
+      handle: nextHandle(),
+      layer: L.text[0],
+      dxfType: 'TEXT',
+      kind: 'text',
+      position: { x: entrance.hinge.x + entrance.width / 2, y: B.depth + 1.0 },
+      text: 'GİRİŞ',
+      height: 0.16,
+      rotationDeg: 0,
+    });
   }
   return out;
 }

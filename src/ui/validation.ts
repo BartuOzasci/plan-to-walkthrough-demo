@@ -28,7 +28,12 @@ export class ValidationPanel {
       )
       .join('');
     const layers = extra.layerRows
-      .map((l) => `<tr><td>${esc(l.layer)}</td><td>${Object.entries(l.counts).map(([k, v]) => `${v} ${esc(k)}`).join(', ')}</td><td>${l.total}</td></tr>`)
+      .map(
+        (l) =>
+          `<tr><td>${esc(l.layer)}</td><td>${Object.entries(l.counts)
+            .map(([k, v]) => `${v} ${esc(k)}`)
+            .join(', ')}</td><td>${l.total}</td></tr>`,
+      )
       .join('');
     const warnings = report.warnings.length ? `<h3>Warnings — DXF is trusted</h3><ul class="warn">${report.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : '';
     el.innerHTML = `

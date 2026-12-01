@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config';
 import { distToRing, pointInPoly, pointInRing, type Vec2 } from '../plan/geom';
-import { zoneAt, type PlanModel } from '../plan/model';
+import { type PlanModel, zoneAt } from '../plan/model';
 import type { MaterialLibrary } from './materials';
 import { MeshBuilder, world } from './meshkit';
 
@@ -74,7 +74,9 @@ export function buildCeiling(plan: PlanModel, materials: MaterialLibrary): Ceili
     for (const [zone, pts] of byZone) {
       const lens = new THREE.InstancedMesh(lensGeo, materials.forZone('downlightLens', zone || null), pts.length);
       lens.name = `downlight-lenses:${zone || 'none'}`;
-      pts.forEach((p, i) => lens.setMatrixAt(i, m.makeTranslation(world(p, H - 0.0065))));
+      pts.forEach((p, i) => {
+        lens.setMatrixAt(i, m.makeTranslation(world(p, H - 0.0065)));
+      });
       lens.instanceMatrix.needsUpdate = true;
       group.add(lens);
     }

@@ -2,13 +2,16 @@
  * DXF loading: fetch → dxf-parser (+ custom HATCH handler) → normalised entities grouped by layer.
  * A raw census of the ENTITIES section is compared with what the parser returned, so an entity
  * type the parser cannot read is reported (and later drawn red) instead of disappearing.
+ * Block references (INSERT) are expanded into their transformed entities (see blocks.ts).
  */
 import * as dxfParserModule from 'dxf-parser';
 import { CONFIG } from '../config';
 import { bulgePoints, type Vec2 } from '../plan/geom';
+import { type Affine, compose, insertTransform, MIRROR_X, transformEntity } from './blocks';
 import type { DxfEntity, DxfPolylineVertex } from './entities';
 import { synthesizeEntitiesFromFacts } from './fallback';
 import { HatchEntityHandler, type ParsedHatch } from './hatch';
+import { matchLayer } from './layers';
 
 export interface RawEntityRef {
   handle: string;
@@ -155,9 +158,7 @@ function normalise(raw: Loose, scale: number, seg: number): DxfEntity {
     case 'LWPOLYLINE':
     case 'POLYLINE': {
       if (raw.isPolyfaceMesh || raw.isPolygonMesh) break;
-      const vs = ((raw.vertices as Loose[] | undefined) ?? []).map(
-        (v): DxfPolylineVertex => ({ x: num(v, 'x') * scale, y: num(v, 'y') * scale, bulge: num(v, 'bulge') }),
-      );
+      const vs = ((raw.vertices as Loose[] | undefined) ?? []).map((v): DxfPolylineVertex => ({ x: num(v, 'x') * scale, y: num(v, 'y') * scale, bulge: num(v, 'bulge') }));
       const closed = raw.shape === true;
       // Drop a repeated closing vertex: closedness is carried by the flag.
       if (closed && vs.length > 2) {
@@ -189,14 +190,23 @@ function normalise(raw: Loose, scale: number, seg: number): DxfEntity {
       const c = pt(raw, 'center', scale);
       const m = pt(raw, 'majorAxisEndPoint', scale);
       if (c && m) {
-        return { ...base, kind: 'ellipse', center: c, majorAxis: m, ratio: num(raw, 'axisRatio', 1), startParam: num(raw, 'startAngle'), endParam: num(raw, 'endAngle', 2 * Math.PI) };
+        return {
+          ...base,
+          kind: 'ellipse',
+          center: c,
+          majorAxis: m,
+          ratio: num(raw, 'axisRatio', 1),
+          startParam: num(raw, 'startAngle'),
+          endParam: num(raw, 'endAngle', 2 * Math.PI),
+        };
       }
       break;
     }
     case 'TEXT': {
       const aligned = num(raw, 'halign') !== 0 || num(raw, 'valign') !== 0;
       const p = (aligned ? pt(raw, 'endPoint', scale) : null) ?? pt(raw, 'startPoint', scale);
-      if (p) return { ...base, kind: 'text', position: p, text: decodeDxfText(String(raw.text ?? '')), height: num(raw, 'textHeight', 0.2) * scale, rotationDeg: num(raw, 'rotation') };
+      if (p)
+        return { ...base, kind: 'text', position: p, text: decodeDxfText(String(raw.text ?? '')), height: num(raw, 'textHeight', 0.2) * scale, rotationDeg: num(raw, 'rotation') };
       break;
     }
     case 'MTEXT': {
@@ -245,6 +255,79 @@ function normalise(raw: Loose, scale: number, seg: number): DxfEntity {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Block expansion
+// ---------------------------------------------------------------------------------------------
+
+interface RawBlock {
+  name?: string;
+  position?: { x?: number; y?: number };
+  entities?: Loose[];
+}
+
+interface ExpandCtx {
+  blocks: Record<string, RawBlock>;
+  scale: number;
+  seg: number;
+  stats: { inserts: number; entities: number; missing: Set<string>; consumed: Set<string> };
+}
+
+/** Normalise one raw entity, honouring a downward extrusion (mirrored object coordinates). */
+function normaliseOcs(raw: Loose, scale: number, seg: number): DxfEntity {
+  const e = normalise(raw, scale, seg);
+  const ez = num(raw, 'extrusionDirectionZ', 1);
+  const ezPoint = raw.extrusionDirection ? num(raw.extrusionDirection as Loose, 'z', 1) : 1;
+  return ez < 0 || ezPoint < 0 ? transformEntity(e, MIRROR_X, seg) : e;
+}
+
+/**
+ * Normalise raw entities; an INSERT is replaced by its block's entities transformed by
+ * `parent` ∘ insert transform. Block entities on layer "0" inherit the INSERT's layer.
+ */
+function expand(list: Loose[], parent: Affine | null, layer: string | null, depth: number, prefix: string, ctx: ExpandCtx): DxfEntity[] {
+  const out: DxfEntity[] = [];
+  list.forEach((raw, i) => {
+    const type = String(raw.type ?? '');
+    // Attribute templates / values carry no plan geometry.
+    if (type === 'ATTDEF' || type === 'ATTRIB') return;
+    const ownLayer = String(raw.layer ?? '0');
+    const effLayer = layer && (ownLayer === '0' || ownLayer === '') ? layer : ownLayer;
+    if (type === 'INSERT') {
+      const name = String(raw.name ?? '');
+      const blk = ctx.blocks[name];
+      if (!blk || depth > 8) {
+        if (!blk) ctx.stats.missing.add(name);
+        out.push(placed({ ...normalise(raw, ctx.scale, ctx.seg), layer: effLayer }, parent, prefix, i, ctx.seg));
+        return;
+      }
+      const sc = ctx.scale;
+      const at = (raw.position ?? {}) as Loose;
+      const pos = { x: num(at, 'x') * sc, y: num(at, 'y') * sc };
+      const base = { x: (blk.position?.x ?? 0) * sc, y: (blk.position?.y ?? 0) * sc };
+      const sx = num(raw, 'xScale', 1) || 1;
+      const sy = num(raw, 'yScale', 1) || 1;
+      let m = insertTransform(pos, base, sx, sy, (num(raw, 'rotation') * Math.PI) / 180);
+      const ez = raw.extrusionDirection ? num(raw.extrusionDirection as Loose, 'z', 1) : 1;
+      if (ez < 0) m = compose(MIRROR_X, m);
+      const handle = String(raw.handle ?? '');
+      if (!parent) ctx.stats.consumed.add(handle);
+      ctx.stats.inserts++;
+      const inner = expand(blk.entities ?? [], parent ? compose(parent, m) : m, effLayer, depth + 1, `${prefix}${handle || i}/`, ctx);
+      ctx.stats.entities += inner.length;
+      out.push(...inner);
+      return;
+    }
+    out.push(placed({ ...normaliseOcs(raw, ctx.scale, ctx.seg), layer: effLayer }, parent, prefix, i, ctx.seg));
+  });
+  return out;
+}
+
+/** Entity inside a block: transformed, with a unique handle (insert handle / index). */
+function placed(e: DxfEntity, m: Affine | null, prefix: string, i: number, seg: number): DxfEntity {
+  if (!m) return e;
+  return { ...transformEntity(e, m, seg), handle: `${prefix}${e.handle || i}` };
+}
+
+// ---------------------------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------------------------
 
@@ -280,16 +363,25 @@ export function parseDxfText(text: string, url: string): DxfLoadResult {
   if (!dxf) throw new Error('dxf-parser returned no data');
 
   const seg = CONFIG.dxf.arcSegmentsPerQuarter;
-  const entities = (dxf.entities as unknown as Loose[]).map((e) => normalise(e, scale, seg));
+  const blocks = (dxf as unknown as { blocks?: Record<string, RawBlock> }).blocks ?? {};
+  const stats = { inserts: 0, entities: 0, missing: new Set<string>(), consumed: new Set<string>() };
+  const entities = expand(dxf.entities as unknown as Loose[], null, null, 0, '', { blocks, scale, seg, stats });
+  if (stats.inserts) messages.push(`Expanded ${stats.inserts} block reference(s) into ${stats.entities} entities.`);
+  for (const name of stats.missing) messages.push(`Block "${name}" is referenced but not defined — the reference is drawn red.`);
   for (const e of entities) {
     if (e.kind === 'hatch' && e.parseError) messages.push(`HATCH ${e.handle} on ${e.layer}: boundary not fully parsed (${e.parseError}).`);
   }
 
-  const parsedHandles = new Set(entities.map((e) => e.handle));
+  const parsedHandles = new Set([...entities.map((e) => e.handle), ...stats.consumed]);
   const unparsed = censusEntities(text, scale).filter((r) => r.handle && !parsedHandles.has(r.handle));
   for (const u of unparsed) messages.push(`${u.type} ${u.handle} on ${u.layer} was skipped by the parser.`);
 
   const { byLayer, layerCounts } = groupByLayer(entities);
+  for (const l of layerCounts) {
+    const m = matchLayer(l.layer);
+    if (m?.how === 'keyword') messages.push(`Layer "${l.layer}" → ${m.role} (keyword "${m.keyword}").`);
+    else if (!m) messages.push(`Layer "${l.layer}" has no role — its ${l.total} entities are drawn red.`);
+  }
   return { source: 'dxf', url, acadVersion: readAcadVersion(text), units: { insUnits, scale, name: unitName }, entities, byLayer, layerCounts, unparsed, messages };
 }
 
@@ -310,20 +402,26 @@ export function fallbackLoadResult(reason: string): DxfLoadResult {
   };
 }
 
-export async function loadDxf(url: string): Promise<DxfLoadResult> {
+/**
+ * Fetch and parse a DXF. `allowFallback`: when the file cannot be used, build the sample plan
+ * from the reference facts instead of failing (only meaningful for the sample drawing itself).
+ */
+export async function loadDxf(url: string, allowFallback = true): Promise<DxfLoadResult> {
   try {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
     const text = await res.text();
+    if (!/^\s*0\s*\r?\n\s*SECTION/i.test(text)) throw new Error(`${url} is not an ASCII DXF file`);
     const result = parseDxfText(text, url);
-    const wallLayers = CONFIG.dxf.layers.walls.map((l) => l.toUpperCase());
-    if (!result.entities.some((e) => wallLayers.includes(e.layer.toUpperCase()))) {
-      throw new Error(`no entities on wall layer(s) ${CONFIG.dxf.layers.walls.join(', ')}`);
+    if (!result.entities.some((e) => matchLayer(e.layer)?.role === 'walls')) {
+      const words = CONFIG.dxf.layerKeywords.find(([r]) => r === 'walls')?.[1].join(', ') ?? '';
+      throw new Error(`no wall entities: no layer is named ${CONFIG.dxf.layers.walls.join(' / ')} or contains a wall keyword (${words})`);
     }
     return result;
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
     console.error(`[dxf] ${reason}`);
+    if (!allowFallback) throw new Error(reason);
     return fallbackLoadResult(reason);
   }
 }

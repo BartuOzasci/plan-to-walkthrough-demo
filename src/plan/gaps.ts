@@ -9,23 +9,23 @@ import type { DoorSymbol, WindowSymbol } from '../dxf/classify';
 import {
   add,
   angleDiff,
+  type BoundaryEdge,
   boundaryEdges,
   dist,
   distPointSegment,
   dot,
   fromAngle,
   intersection,
+  type Poly,
   pointInPoly,
   polyFromRing,
   polysArea,
+  type Rect,
+  type Ring,
   rectIoU,
   ringBBox,
   scale,
   sub,
-  type BoundaryEdge,
-  type Poly,
-  type Rect,
-  type Ring,
   type Vec2,
 } from './geom';
 
@@ -47,10 +47,7 @@ export interface Gap {
   jambs: [[Vec2, Vec2], [Vec2, Vec2]];
 }
 
-export type GapMatch =
-  | { kind: 'window'; gap: Gap; symbol: WindowSymbol; iou: number }
-  | { kind: 'door'; gap: Gap; symbol: DoorSymbol }
-  | { kind: 'passage'; gap: Gap };
+export type GapMatch = { kind: 'window'; gap: Gap; symbol: WindowSymbol; iou: number } | { kind: 'door'; gap: Gap; symbol: DoorSymbol } | { kind: 'passage'; gap: Gap };
 
 export interface GapDetection {
   gaps: Gap[];
@@ -99,7 +96,15 @@ function makeGap(e1: BoundaryEdge, lo: number, hi: number, width: number, index:
 export function detectGaps(walls: Poly[], wallUnion: Poly[]): Gap[] {
   const G = CONFIG.gaps;
   const edges = boundaryEdges(walls);
-  const short = edges.filter((e) => e.length <= G.maxJambLength);
+  // A jamb is the end face of a wall: the wall continues behind it at least as far as the face
+  // is long. The side face of a short stub (e.g. a 40 cm wall piece beside a door) is short too,
+  // but has only the stub's thickness behind it — it must not open a "passage" across the room.
+  const isJamb = (e: BoundaryEdge): boolean => {
+    const mid = scale(add(e.a, e.b), 0.5);
+    const behind = add(mid, scale(e.n, -e.length * 0.9));
+    return wallUnion.some((w) => pointInPoly(behind, w));
+  };
+  const short = edges.filter((e) => e.length <= G.maxJambLength && isJamb(e));
   const found: { e1: BoundaryEdge; e2: BoundaryEdge; lo: number; hi: number; width: number }[] = [];
 
   for (const e1 of short) {
@@ -128,7 +133,12 @@ export function detectGaps(walls: Poly[], wallUnion: Poly[]): Gap[] {
       if (samples.some((p) => wallUnion.some((w) => pointInPoly(p, w)))) continue;
       const shrink = 0.004;
       const p0 = add(add(base, scale(e1.n, shrink)), scale(e1.t, shrink));
-      const ring: Ring = [p0, add(p0, scale(e1.n, gapW - 2 * shrink)), add(add(p0, scale(e1.n, gapW - 2 * shrink)), scale(e1.t, overlap - 2 * shrink)), add(p0, scale(e1.t, overlap - 2 * shrink))];
+      const ring: Ring = [
+        p0,
+        add(p0, scale(e1.n, gapW - 2 * shrink)),
+        add(add(p0, scale(e1.n, gapW - 2 * shrink)), scale(e1.t, overlap - 2 * shrink)),
+        add(p0, scale(e1.t, overlap - 2 * shrink)),
+      ];
       if (polysArea(intersection([polyFromRing(ring)], wallUnion)) > 1e-6) continue;
       best = { e2, lo, hi, width: gapW };
     }
@@ -144,7 +154,9 @@ export function detectGaps(walls: Poly[], wallUnion: Poly[]): Gap[] {
   }
   // Stable ordering: by y then x of the centre (south to north, west to east).
   gaps.sort((a, b) => a.center.y - b.center.y || a.center.x - b.center.x);
-  gaps.forEach((g, i) => (g.id = `G${i + 1}`));
+  gaps.forEach((g, i) => {
+    g.id = `G${i + 1}`;
+  });
   return gaps;
 }
 

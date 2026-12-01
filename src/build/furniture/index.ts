@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { MaterialKey } from '../../config';
 import type { FurnitureType, LightAnchor, Placement } from '../../plan/furniture';
-import { zoneAt, type PlanModel } from '../../plan/model';
+import { type PlanModel, zoneAt } from '../../plan/model';
 import { MaterialLibrary } from '../materials';
 import { GeoBucket, mergeChildren, world } from '../meshkit';
 import { bathtub, coatRack, shoeCabinet, towelRail, vanity, wc } from './bathroom';
@@ -221,7 +221,9 @@ export function buildFurniture(plan: PlanModel, materials: MaterialLibrary): Fur
     for (const part of kit.parts) {
       const im = new THREE.InstancedMesh(partGeometry(part), materials.get(part.mat), matrices.length);
       im.name = `instanced:${key}:${part.mat}`;
-      matrices.forEach((M, i) => im.setMatrixAt(i, new THREE.Matrix4().multiplyMatrices(M, part.matrix)));
+      matrices.forEach((M, i) => {
+        im.setMatrixAt(i, new THREE.Matrix4().multiplyMatrices(M, part.matrix));
+      });
       im.instanceMatrix.needsUpdate = true;
       im.computeBoundingSphere();
       im.castShadow = part.castShadow && !materials.isTransmissive(part.mat);

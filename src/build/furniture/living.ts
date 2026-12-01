@@ -71,10 +71,39 @@ export function coffeeTable(p: Placement, k: Kit): void {
   const { w, d } = p.frame;
   k.box('walnut', -w / 2, w / 2, h - 0.035, h, -d / 2, d / 2, 0.012);
   k.box('walnut', -w / 2 + 0.06, w / 2 - 0.06, 0.1, 0.12, -d / 2 + 0.06, d / 2 - 0.06, 0.006);
-  for (const x of [-w / 2 + 0.05, w / 2 - 0.05]) for (const z of [-d / 2 + 0.05, d / 2 - 0.05]) k.box('blackMetal', x - 0.013, x + 0.013, 0, h - 0.035, z - 0.013, z + 0.013, 0.003);
+  for (const x of [-w / 2 + 0.05, w / 2 - 0.05])
+    for (const z of [-d / 2 + 0.05, d / 2 - 0.05]) k.box('blackMetal', x - 0.013, x + 0.013, 0, h - 0.035, z - 0.013, z + 0.013, 0.003);
   bookStack(k, -w / 4, h, 0, 3, p.frame.center.x + 1, 0.2);
-  k.lathe('ceramic', [[0, 0], [0.05, 0], [0.07, 0.06], [0.04, 0.16], [0.03, 0.2], [0, 0.19]], w / 4, h, -0.05, 24);
-  k.lathe('ceramic', [[0, 0], [0.11, 0], [0.13, 0.05], [0.12, 0.055], [0.1, 0.012], [0, 0.012]], w / 4 - 0.18, h, 0.1, 28);
+  k.lathe(
+    'ceramic',
+    [
+      [0, 0],
+      [0.05, 0],
+      [0.07, 0.06],
+      [0.04, 0.16],
+      [0.03, 0.2],
+      [0, 0.19],
+    ],
+    w / 4,
+    h,
+    -0.05,
+    24,
+  );
+  k.lathe(
+    'ceramic',
+    [
+      [0, 0],
+      [0.11, 0],
+      [0.13, 0.05],
+      [0.12, 0.055],
+      [0.1, 0.012],
+      [0, 0.012],
+    ],
+    w / 4 - 0.18,
+    h,
+    0.1,
+    28,
+  );
   k.sphere('fruitOrange', 0.035, w / 4 - 0.19, h + 0.045, 0.1);
   k.sphere('fruitGreen', 0.033, w / 4 - 0.14, h + 0.043, 0.13);
 }
@@ -97,7 +126,19 @@ export function tvUnit(p: Placement, k: Kit): void {
   }
   // Decor on top.
   bookStack(k, -w / 2 + 0.35, h, 0, 4, p.frame.center.x + 3);
-  k.lathe('potWhite', [[0, 0], [0.06, 0], [0.075, 0.14], [0, 0.13]], w / 2 - 0.3, h, 0, 20);
+  k.lathe(
+    'potWhite',
+    [
+      [0, 0],
+      [0.06, 0],
+      [0.075, 0.14],
+      [0, 0.13],
+    ],
+    w / 2 - 0.3,
+    h,
+    0,
+    20,
+  );
   for (let i = 0; i < 5; i++) k.sphere('leafLight', 0.06, w / 2 - 0.3 + Math.cos(i * 1.3) * 0.05, h + 0.18 + (i % 2) * 0.05, Math.sin(i * 1.3) * 0.05, { sy: 0.8 });
   // Wall-mounted TV centred above.
   const tw = p.params.tvWidth ?? T.tvWidth;
@@ -114,7 +155,21 @@ export function diningTable(p: Placement, k: Kit): void {
   k.box('oakWood', -w / 2 + 0.1, w / 2 - 0.1, h - 0.12, h - 0.04, -d / 2 + 0.1, d / 2 - 0.1, 0.004);
   for (const x of [-w / 2 + 0.1, w / 2 - 0.1]) for (const z of [-d / 2 + 0.1, d / 2 - 0.1]) k.cyl('oakWood', 0.028, 0.02, h - 0.04, x, 0, z, 16);
   // Centrepiece: vase with stems.
-  k.lathe('ceramic', [[0, 0], [0.06, 0], [0.08, 0.1], [0.045, 0.22], [0.05, 0.25], [0, 0.24]], 0, h, 0, 24);
+  k.lathe(
+    'ceramic',
+    [
+      [0, 0],
+      [0.06, 0],
+      [0.08, 0.1],
+      [0.045, 0.22],
+      [0.05, 0.25],
+      [0, 0.24],
+    ],
+    0,
+    h,
+    0,
+    24,
+  );
   for (let i = 0; i < 5; i++) {
     const a = i * 1.25;
     k.cyl('leaf', 0.004, 0.004, 0.32, Math.cos(a) * 0.03, h + 0.18, Math.sin(a) * 0.03, 5, { rx: Math.sin(a) * 0.25, rz: Math.cos(a) * 0.25 });
@@ -157,7 +212,18 @@ export function rug(p: Placement, k: Kit): void {
 export function floorLamp(_p: Placement, k: Kit): void {
   k.cyl('blackMetal', 0.15, 0.16, 0.02, 0, 0, 0, 28);
   k.cyl('blackMetal', 0.011, 0.011, 1.3, 0, 0.02, 0, 10);
-  k.lathe('lampShade', [[0.2, 0], [0.15, 0.3]], 0, 1.24, 0, 32, { shadow: false });
+  k.lathe(
+    'lampShade',
+    [
+      [0.2, 0],
+      [0.15, 0.3],
+    ],
+    0,
+    1.24,
+    0,
+    32,
+    { shadow: false },
+  );
   k.sphere('bulb', 0.035, 0, 1.38, 0, { shadow: false });
 }
 
@@ -167,7 +233,33 @@ export function pendant(p: Placement, k: Kit): void {
   const bottom = p.params.dropTo ?? p.elevation;
   k.cyl('blackMetal', 0.05, 0.05, 0.02, 0, top - 0.02, 0, 20, { shadow: false });
   k.cyl('blackMetal', 0.003, 0.003, top - bottom - 0.2, 0, bottom + 0.2, 0, 6, { shadow: false });
-  k.lathe('brass', [[0.012, 0.2], [0.05, 0.19], [0.12, 0.12], [0.16, 0.02], [0.165, 0]], 0, bottom, 0, 32, { shadow: false });
-  k.lathe('lampShade', [[0.158, 0.004], [0.115, 0.115], [0.045, 0.18]], 0, bottom, 0, 32, { shadow: false });
+  k.lathe(
+    'brass',
+    [
+      [0.012, 0.2],
+      [0.05, 0.19],
+      [0.12, 0.12],
+      [0.16, 0.02],
+      [0.165, 0],
+    ],
+    0,
+    bottom,
+    0,
+    32,
+    { shadow: false },
+  );
+  k.lathe(
+    'lampShade',
+    [
+      [0.158, 0.004],
+      [0.115, 0.115],
+      [0.045, 0.18],
+    ],
+    0,
+    bottom,
+    0,
+    32,
+    { shadow: false },
+  );
   k.sphere('bulb', 0.04, 0, bottom + 0.06, 0, { shadow: false });
 }

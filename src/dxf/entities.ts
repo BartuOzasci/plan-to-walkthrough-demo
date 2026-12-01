@@ -77,16 +77,7 @@ export interface DxfUnsupported extends DxfBase {
   note: string;
 }
 
-export type DxfEntity =
-  | DxfLine
-  | DxfPolyline
-  | DxfArc
-  | DxfCircle
-  | DxfEllipse
-  | DxfText
-  | DxfHatch
-  | DxfDimension
-  | DxfUnsupported;
+export type DxfEntity = DxfLine | DxfPolyline | DxfArc | DxfCircle | DxfEllipse | DxfText | DxfHatch | DxfDimension | DxfUnsupported;
 
 /**
  * Linework of an entity as polylines (for debug drawing and the minimap). Texts become their
@@ -108,7 +99,15 @@ export function entityLinework(e: DxfEntity, segmentsPerQuarter = 12): Vec2[][] 
       const w = Math.max(e.height, e.text.length * e.height * 0.62);
       const h = e.height;
       const { x, y } = e.position;
-      return [[{ x: x - w / 2, y: y - h / 2 }, { x: x + w / 2, y: y - h / 2 }, { x: x + w / 2, y: y + h / 2 }, { x: x - w / 2, y: y + h / 2 }, { x: x - w / 2, y: y - h / 2 }]];
+      return [
+        [
+          { x: x - w / 2, y: y - h / 2 },
+          { x: x + w / 2, y: y - h / 2 },
+          { x: x + w / 2, y: y + h / 2 },
+          { x: x - w / 2, y: y + h / 2 },
+          { x: x - w / 2, y: y - h / 2 },
+        ],
+      ];
     }
     case 'hatch':
       return e.loops.map((l) => (l.length > 2 ? [...l, l[0]] : l));
@@ -119,8 +118,14 @@ export function entityLinework(e: DxfEntity, segmentsPerQuarter = 12): Vec2[][] 
       const s = 0.15;
       const { x, y } = e.anchor;
       return [
-        [{ x: x - s, y: y - s }, { x: x + s, y: y + s }],
-        [{ x: x - s, y: y + s }, { x: x + s, y: y - s }],
+        [
+          { x: x - s, y: y - s },
+          { x: x + s, y: y + s },
+        ],
+        [
+          { x: x - s, y: y + s },
+          { x: x + s, y: y - s },
+        ],
       ];
     }
   }

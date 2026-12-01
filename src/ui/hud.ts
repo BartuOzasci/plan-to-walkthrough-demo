@@ -93,11 +93,11 @@ export class Hud {
   }
 
   /** Validation summary badge; clicking it calls `onClick`. */
-  setValidation(totals: { ok: number; warn: number; missing: number; extra: number }, onClick: () => void): void {
+  setValidation(totals: { ok: number; warn: number; missing: number; extra: number }, onClick: () => void, label = 'vs. reference facts'): void {
     const b = this.card.querySelector('.badge') as HTMLButtonElement;
     const clean = totals.warn + totals.missing + totals.extra === 0;
     b.classList.toggle('clean', clean);
-    b.innerHTML = `<span class="st-ok">✓ ${totals.ok}</span> <span class="st-warn">⚠ ${totals.warn}</span> <span class="st-missing">✗ ${totals.missing}</span> <span class="st-extra">+ ${totals.extra}</span> <span class="badge-label">vs. reference facts — open table <kbd>V</kbd></span>`;
+    b.innerHTML = `<span class="st-ok">✓ ${totals.ok}</span> <span class="st-warn">⚠ ${totals.warn}</span> <span class="st-missing">✗ ${totals.missing}</span> <span class="st-extra">+ ${totals.extra}</span> <span class="badge-label">${label} — open table <kbd>V</kbd></span>`;
     b.onclick = onClick;
   }
 

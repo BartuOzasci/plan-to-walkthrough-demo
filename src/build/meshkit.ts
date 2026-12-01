@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { MaterialKey } from '../config';
-import { cross, dot, length, normalize, perpRight, ringArea, scale, sub, type Poly, type Ring, type Vec2 } from '../plan/geom';
+import { cross, dot, length, normalize, type Poly, perpRight, type Ring, ringArea, scale, sub, type Vec2 } from '../plan/geom';
 import type { MaterialLibrary } from './materials';
 
 /** Plan point + height → world vector. */

@@ -11,9 +11,9 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { CONFIG } from '../config';
 import { pointInPoly, type Vec2 } from '../plan/geom';
 import type { PlanModel } from '../plan/model';
+import { rng } from './furniture/parts';
 import type { MaterialLibrary } from './materials';
 import { MeshBuilder } from './meshkit';
-import { rng } from './furniture/parts';
 
 const NIGHT_VERT = /* glsl */ `
 varying vec3 vDir;
@@ -54,7 +54,7 @@ void main() {
 export function skyGain(elevationDeg: number): number {
   const irradiance = (el: number): number => Math.max(0, 1 - Math.exp(-((1.6110731556870734 - (Math.PI / 2 - el * (Math.PI / 180))) / 1.5)));
   const f = irradiance(elevationDeg) / irradiance(45);
-  return THREE.MathUtils.clamp(Math.pow(1 / Math.max(f, 1e-4), CONFIG.sky.duskAdaptation), 1, CONFIG.sky.maxSkyGain);
+  return THREE.MathUtils.clamp((1 / Math.max(f, 1e-4)) ** CONFIG.sky.duskAdaptation, 1, CONFIG.sky.maxSkyGain);
 }
 
 /** Sky.js with an output gain uniform. */
@@ -94,12 +94,7 @@ export class SkySystem {
   private readonly cityMaterials: THREE.MeshStandardMaterial[];
   private readonly envGroundMaterial: THREE.MeshBasicMaterial;
 
-  constructor(
-    scene: THREE.Scene,
-    renderer: THREE.WebGLRenderer,
-    plan: PlanModel,
-    materials: MaterialLibrary,
-  ) {
+  constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer, plan: PlanModel, materials: MaterialLibrary) {
     const S = CONFIG.sky;
     this.scene = scene;
     this.pmrem = new THREE.PMREMGenerator(renderer);
@@ -192,7 +187,7 @@ export class SkySystem {
     while (placed.length < C.count && tries++ < C.count * 30) {
       const a = r() * Math.PI * 2;
       // Denser near the inner ring.
-      const dist = C.innerRadius + Math.pow(r(), 1.6) * (C.outerRadius - C.innerRadius);
+      const dist = C.innerRadius + r() ** 1.6 * (C.outerRadius - C.innerRadius);
       const w = C.minWidth + r() * (C.maxWidth - C.minWidth);
       const d = C.minWidth + r() * (C.maxWidth - C.minWidth);
       const x = c.x + Math.cos(a) * dist;

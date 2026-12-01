@@ -5,22 +5,7 @@
 import { CONFIG, type FinishBand, type RoomType } from '../config';
 import type { ColumnSource, FurnitureSource, RoomText } from '../dxf/classify';
 import type { DxfPolyline } from '../dxf/entities';
-import {
-  clipHalfPlane,
-  difference,
-  ensureCCW,
-  pointInPoly,
-  pointInRing,
-  polyArea,
-  ringBBox,
-  rectCenter,
-  rectH,
-  rectW,
-  type Poly,
-  type Rect,
-  type Ring,
-  type Vec2,
-} from './geom';
+import { clipHalfPlane, difference, ensureCCW, type Poly, pointInPoly, pointInRing, polyArea, type Rect, type Ring, rectCenter, rectH, rectW, ringBBox, type Vec2 } from './geom';
 import type { BalconyModel, KitchenSplit, Room, Zone } from './model';
 
 const trUpper = (s: string): string => s.toLocaleUpperCase('tr-TR');
@@ -123,7 +108,10 @@ export function detectRooms(closed: Poly[], texts: RoomText[], balcony: BalconyM
 
   for (const hole of holes) {
     const list = assigned.get(hole) ?? [];
-    if (!list.length) warnings.push(`An enclosed space of ${polyArea(hole).toFixed(2)} m² near ${rectCenter(ringBBox(hole.outer)).x.toFixed(2)},${rectCenter(ringBBox(hole.outer)).y.toFixed(2)} has no name text.`);
+    if (!list.length)
+      warnings.push(
+        `An enclosed space of ${polyArea(hole).toFixed(2)} m² near ${rectCenter(ringBBox(hole.outer)).x.toFixed(2)},${rectCenter(ringBBox(hole.outer)).y.toFixed(2)} has no name text.`,
+      );
     rooms.push(makeRoom(hole, list, false));
   }
   if (balcony) {
@@ -142,7 +130,9 @@ export function detectRooms(closed: Poly[], texts: RoomText[], balcony: BalconyM
   }
   const order = (r: Room): number => (r.textHandles.length ? Number.parseInt(r.textHandles[0], 16) : Number.MAX_SAFE_INTEGER);
   rooms.sort((a, b) => order(a) - order(b));
-  rooms.forEach((r, i) => (r.index = i + 1));
+  rooms.forEach((r, i) => {
+    r.index = i + 1;
+  });
   return { rooms, strayNames, warnings };
 }
 
@@ -169,8 +159,7 @@ export function buildBalcony(lines: DxfPolyline[]): { balcony: BalconyModel | nu
   // Rail path: centre of the parapet strip, vertex by vertex when both lines have the same shape.
   const a = outlines[0].line.points;
   const b = outlines[1]?.line.points;
-  const railPath =
-    b && a.length === b.length ? a.map((p, i) => ({ x: (p.x + b[i].x) / 2, y: (p.y + b[i].y) / 2 })) : (b ?? a).map((p) => ({ ...p }));
+  const railPath = b && a.length === b.length ? a.map((p, i) => ({ x: (p.x + b[i].x) / 2, y: (p.y + b[i].y) / 2 })) : (b ?? a).map((p) => ({ ...p }));
   return { balcony: { slab, deck, parapet, railPath, roomId: null }, warnings };
 }
 

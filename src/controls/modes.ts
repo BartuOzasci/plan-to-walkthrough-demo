@@ -13,14 +13,14 @@ import type { PointerLockControls } from 'three/addons/controls/PointerLockContr
 import type { Building } from '../build/building';
 import { CONFIG } from '../config';
 import { fmt } from '../plan/geom';
-import { roomAt, type PlanModel } from '../plan/model';
+import { type PlanModel, roomAt } from '../plan/model';
 import type { Hud } from '../ui/hud';
 import type { StartScreen } from '../ui/start';
 import type { ValidationPanel } from '../ui/validation';
 import type { Interactor } from './interact';
-import type { TeleportSpot } from './teleport';
 import type { OrbitView } from './orbit';
 import type { Player, PlayerMarker } from './player';
+import type { TeleportSpot } from './teleport';
 
 export type Mode = 'intro' | 'walk' | 'paused' | 'dollhouse';
 
@@ -78,7 +78,7 @@ export class ModeController {
   private readonly look = new THREE.Quaternion();
   private hasLook = false;
   /** Pointer lock refused / unavailable: look by dragging instead. */
-  private dragLook = false;
+  private dragLook = CONFIG.player.lookMode === 'drag';
   private drag: { id: number; x: number; y: number; moved: number } | null = null;
 
   constructor(private readonly ctx: ModeContext) {
@@ -93,6 +93,7 @@ export class ModeController {
     dom.addEventListener('pointermove', (e) => this.onPointerMove(e));
     dom.addEventListener('pointerup', (e) => this.onPointerUp(e));
     ctx.building.setDollhouse(true);
+    dom.classList.toggle('drag-look', CONFIG.player.lookMode === 'drag');
     ctx.orbit.enabled = false;
     ctx.hud.setMode('hidden');
     ctx.gui.hide();
@@ -236,6 +237,10 @@ export class ModeController {
   // ---- pointer lock ----------------------------------------------------------------------------
 
   private requestLock(): void {
+    if (CONFIG.player.lookMode === 'drag') {
+      this.dragLook = true;
+      return;
+    }
     try {
       const r = this.ctx.dom.requestPointerLock() as unknown;
       if (r instanceof Promise) r.catch(() => this.onLockError());
@@ -255,7 +260,15 @@ export class ModeController {
   private onLockError(): void {
     if (this.mode !== 'walk') return;
     this.dragLook = true;
-    this.ctx.hud.setStatus('Mouse capture unavailable — drag to look, click to retry');
+    this.ctx.hud.toast('Mouse capture unavailable — drag to look');
+  }
+
+  /** Switch between drag-to-look and pointer lock (settings panel). */
+  setLookMode(mode: 'drag' | 'pointerlock'): void {
+    CONFIG.player.lookMode = mode;
+    this.dragLook = mode === 'drag';
+    if (mode === 'drag' && document.pointerLockElement) document.exitPointerLock();
+    this.ctx.dom.classList.toggle('drag-look', mode === 'drag');
   }
 
   // ---- drag-to-look fallback --------------------------------------------------------------------
@@ -264,6 +277,7 @@ export class ModeController {
     if (this.mode !== 'walk' || !this.dragLook || e.button !== 0) return;
     this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 };
     this.ctx.dom.setPointerCapture(e.pointerId);
+    this.ctx.dom.classList.add('dragging');
   }
   private onPointerMove(e: PointerEvent): void {
     const d = this.drag;
@@ -274,7 +288,7 @@ export class ModeController {
     d.y = e.clientY;
     d.moved += Math.abs(dx) + Math.abs(dy);
     const cam = this.ctx.camera;
-    const k = 0.004 * this.ctx.pointer.pointerSpeed;
+    const k = CONFIG.player.dragSensitivity * this.ctx.pointer.pointerSpeed;
     _euler.setFromQuaternion(cam.quaternion);
     _euler.y -= dx * k;
     _euler.x = Math.max(-Math.PI / 2 + 0.01, Math.min(Math.PI / 2 - 0.01, _euler.x - dy * k));
@@ -284,7 +298,9 @@ export class ModeController {
     const d = this.drag;
     if (!d || d.id !== e.pointerId) return;
     this.drag = null;
-    if (d.moved < 4) this.requestLock(); // a plain click retries the mouse capture
+    this.ctx.dom.classList.remove('dragging');
+    // Pointer-lock mode: a plain click (re)captures the mouse. Drag mode: clicks never turn the view.
+    if (d.moved < 4 && CONFIG.player.lookMode === 'pointerlock') this.requestLock();
   }
 
   // ---- keyboard ---------------------------------------------------------------------------------
@@ -413,11 +429,7 @@ export class ModeController {
       const a = (1 - e) * (1 - e);
       const b = 2 * (1 - e) * e;
       const c = e * e;
-      cam.position.set(
-        a * f.fromPos.x + b * f.ctrl.x + c * f.toPos.x,
-        a * f.fromPos.y + b * f.ctrl.y + c * f.toPos.y,
-        a * f.fromPos.z + b * f.ctrl.z + c * f.toPos.z,
-      );
+      cam.position.set(a * f.fromPos.x + b * f.ctrl.x + c * f.toPos.x, a * f.fromPos.y + b * f.ctrl.y + c * f.toPos.y, a * f.fromPos.z + b * f.ctrl.z + c * f.toPos.z);
       cam.quaternion.slerpQuaternions(f.fromQuat, f.toQuat, e);
       cam.fov = f.fromFov + (f.toFov - f.fromFov) * e;
       cam.updateProjectionMatrix();
@@ -437,11 +449,9 @@ export class ModeController {
       const room = roomAt(ctx.plan, { x: ctx.player.position.x, y: -ctx.player.position.z });
       if (room) ctx.hud.setRoom(room.name, room.areaTextRaw ?? `${fmt(room.area)} m²`);
       const p = ctx.player;
-      if (!this.dragLook) {
-        const moving = p.speed > 0.1;
-        const state = p.fly ? 'Fly · noclip' : !p.onGround ? 'Airborne' : moving ? (p.input.run ? 'Run' : 'Walk') : 'Standing';
-        ctx.hud.setStatus(`${state} · ${p.speed.toFixed(1)} m/s${p.headBob ? '' : ' · head-bob off'}`);
-      }
+      const moving = p.speed > 0.1;
+      const state = p.fly ? 'Fly · noclip' : !p.onGround ? 'Airborne' : moving ? (p.input.run ? 'Run' : 'Walk') : 'Standing';
+      ctx.hud.setStatus(`${state} · ${p.speed.toFixed(1)} m/s${p.headBob ? '' : ' · head-bob off'}${this.dragLook ? ' · drag to look' : ''}`);
     } else ctx.hud.setPrompt(null);
 
     ctx.marker.update(ctx.player.position, this.mode === 'walk' ? cam.quaternion : this.look);

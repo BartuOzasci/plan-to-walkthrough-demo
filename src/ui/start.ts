@@ -1,3 +1,5 @@
+import { CONFIG } from '../config';
+
 /**
  * Start / pause screen: title, controls list and the entry buttons.
  */
@@ -5,6 +7,10 @@ export interface StartScreenOptions {
   title: string;
   subtitle: string;
   validation: { ok: number; warn: number; missing: number; extra: number };
+  /** What the validation compares with (badge text). */
+  validationLabel: string;
+  /** Other drawings to open (file in /public, label). */
+  samples: { file: string; label: string; current: boolean }[];
   onWalk: () => void;
   onDollhouse: () => void;
   onValidation: () => void;
@@ -12,7 +18,7 @@ export interface StartScreenOptions {
 
 const CONTROLS: [string, string][] = [
   ['<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd>', 'Move'],
-  ['Mouse', 'Look around'],
+  [CONFIG.player.lookMode === 'drag' ? 'Drag (left button)' : 'Mouse', 'Look around'],
   ['<kbd>Shift</kbd>', 'Run'],
   ['<kbd>Space</kbd>', 'Jump (fly: up)'],
   ['<kbd>E</kbd>', 'Open / close a door, wardrobe, fridge'],
@@ -25,6 +31,15 @@ const CONTROLS: [string, string][] = [
   ['<kbd>V</kbd>', 'Validation table'],
   ['<kbd>Esc</kbd>', 'Pause, free the mouse'],
 ];
+
+function samplesHtml(samples: StartScreenOptions['samples']): string {
+  if (samples.length < 2) return '';
+  const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c);
+  const links = samples
+    .map((s) => (s.current ? `<span class="sample current">${esc(s.label)}</span>` : `<a class="sample" href="?dxf=${encodeURIComponent(s.file)}">${esc(s.label)}</a>`))
+    .join('');
+  return `<div class="samples"><span class="samples-title">Sample plans</span>${links}</div>`;
+}
 
 export class StartScreen {
   readonly el: HTMLElement;
@@ -47,7 +62,7 @@ export class StartScreen {
         </div>
         <div class="controls">${CONTROLS.map(([k, d]) => `<div class="k">${k}</div><div class="d">${d}</div>`).join('')}</div>
         <div class="note" hidden></div>
-        <button class="validation-link"><span class="st-ok">✓ ${v.ok}</span> <span class="st-warn">⚠ ${v.warn}</span> <span class="st-missing">✗ ${v.missing}</span> <span class="st-extra">+ ${v.extra}</span> vs. reference facts — validation table <kbd>V</kbd></button>
+        <button class="validation-link"><span class="st-ok">✓ ${v.ok}</span> <span class="st-warn">⚠ ${v.warn}</span> <span class="st-missing">✗ ${v.missing}</span> <span class="st-extra">+ ${v.extra}</span> ${opts.validationLabel} — validation table <kbd>V</kbd></button>${samplesHtml(opts.samples)}
       </div>`;
     (el.querySelector('h1') as HTMLElement).textContent = opts.title;
     (el.querySelector('.sub') as HTMLElement).textContent = opts.subtitle;

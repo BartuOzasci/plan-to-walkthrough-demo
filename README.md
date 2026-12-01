@@ -1,13 +1,26 @@
 # Plan to Walkthrough — demo
 
-Turns a 2D architectural floor plan (**DXF**) into a furnished, lit, **walkable 3D apartment** in the browser.
-The geometry is read from the DXF at runtime — walls, openings, rooms, doors, windows and furniture are
-detected from the drawing, not hard-coded.
+[![CI](https://github.com/BartuOzasci/plan-to-walkthrough-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/BartuOzasci/plan-to-walkthrough-demo/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-> **Status: v1.0 demo.** Built around one sample plan (`2plus1_kat_plani.dxf`, a 2+1 apartment).
-> Other drawings work if they follow the same drafting conventions — see [Limitations](#limitations).
+Turns a 2D architectural floor plan (**DXF**) into a furnished, lit, **walkable 3D apartment** in the browser.
+Walls, openings, rooms, doors, windows and furniture are detected from the drawing at runtime — nothing about a
+specific plan is hard-coded.
+
+**▶ Live demo: https://bartuozasci.github.io/plan-to-walkthrough-demo/**
+
+> **Status: v1.0 demo.** Tested on two sample drawings in different drafting styles (see [Sample plans](#sample-plans)).
 
 *Türkçe özet aşağıda.*
+
+| | |
+| --- | --- |
+| ![Living room by day](docs/screenshots/living-day.jpg) | ![Bedroom at night](docs/screenshots/bedroom-night.jpg) |
+| *Living room + kitchen, afternoon sun* | *Bedroom at night, lamps and city lights* |
+| ![Dollhouse view](docs/screenshots/dollhouse.jpg) | ![Exterior at sunset](docs/screenshots/exterior-sunset.jpg) |
+| *Dollhouse view (walls cut at 1.2 m)* | *Exterior at sunset* |
+| ![Minimap](docs/screenshots/minimap.jpg) | ![Second sample plan](docs/screenshots/sample-1plus1-blocks.jpg) |
+| *Map drawn from the DXF linework (M)* | *Second sample: blocks + English layer names* |
 
 ## Quick start
 
@@ -16,35 +29,39 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173 in a normal browser tab. Mouse capture (pointer lock) does not work in some
-embedded previews; there you can drag to look around instead.
-
-To load another drawing, put it in `public/` and open `http://localhost:5173/?dxf=your_plan.dxf`.
+Open http://localhost:5173. To load another drawing, put it in `public/` and open
+`http://localhost:5173/?dxf=your_plan.dxf`. The start screen links to the bundled sample plans.
 
 ## Features
 
 - **DXF → 3D**
   - Walls with real openings, sills and lintels.
-  - Floors, ceilings, baseboards, façade and balcony with a glass railing.
-- **Validation table (V)**: compares what was detected with the reference facts and flags differences.
-  Unclassified entities are never dropped: they are logged and drawn in red.
+  - Floors, ceilings, baseboards, façade, and a balcony with a glass railing.
+- **Any reasonable DXF**
+  - Block references (INSERT) are expanded, including scaled, rotated, mirrored and nested blocks.
+  - Layer roles are recognised by name (A-WALL / DUVAR, A-DOOR / KAPI, A-GLAZ / PENCERE, A-FURN / MOBILYA…).
+  - Unclassified entities are never dropped: they are logged and drawn in red.
+- **Validation table (V)**
+  - For the original sample: a comparison with the reference facts.
+  - For any other drawing: an inventory of what was detected, plus consistency checks (area texts vs computed areas).
 - **First person**
-  - WASD, run, jump and fly/noclip, with capsule collision (three-mesh-bvh).
+  - Drag the mouse to look around; WASD, run, jump and fly/noclip.
+  - Capsule collision (three-mesh-bvh).
   - Doors, wardrobes and the fridge open with E.
 - **Furniture**
   - Every DXF furniture outline becomes a procedural 3D piece, placed in the right room and facing the right way.
   - Generated decor around them: rugs, lamps, plants, art, curtains.
   - Optional GLTF replacement per furniture type.
 - **Look**
-  - PBR textures, plus a Preetham sky with image-based lighting and an optional HDRI.
-  - Sun with soft shadows; time-of-day slider from morning to night.
+  - PBR textures and a physically based sky that also lights the scene, with an optional HDRI.
+  - Sun with soft shadows; time of day from morning to night.
   - A distant city whose windows light up at night.
 - **Light**
-  - Window daylight, plus 8 room lights per room zone that never leak through walls.
-  - N8AO ambient occlusion, bloom and SMAA.
+  - Window daylight, plus room lights that never leak through walls.
+  - Ambient occlusion (N8AO), bloom and SMAA.
 - **Navigation**
   - Dollhouse view with cut walls.
-  - Minimap drawn from the DXF linework, with axes, room names, the player and the view cone.
+  - A minimap drawn from the DXF linework.
   - Teleport to any room.
 - **Performance**
   - Merged meshes and instancing.
@@ -53,10 +70,10 @@ To load another drawing, put it in `public/` and open `http://localhost:5173/?dx
 
 ## Controls
 
-| Key | Action |
+| Input | Action |
 | --- | --- |
+| Drag (left mouse button) | Look around (click-to-capture can be switched on in the settings) |
 | W A S D / arrows | Move |
-| Mouse | Look (drag if the mouse can't be captured) |
 | Shift | Run |
 | Space | Jump (fly: up) |
 | E | Open / close a door, wardrobe or fridge |
@@ -70,8 +87,15 @@ To load another drawing, put it in `public/` and open `http://localhost:5173/?dx
 | R | Reset the dollhouse camera |
 | Esc | Pause |
 
-More settings (time of day, lights, textures, post-processing, adaptive resolution, render stats) are in
-the panel shown in the dollhouse view and on the pause screen.
+More settings (time of day, lights, textures, post-processing, adaptive resolution, render stats, mouse mode) are
+in the panel shown in the dollhouse view and on the pause screen.
+
+## Sample plans
+
+| File | Style |
+| --- | --- |
+| `public/2plus1_kat_plani.dxf` | 2+1 apartment, Turkish layer names (A-DUVAR, A-KAPI…), plain geometry. Has reference facts. |
+| `public/sample_1plus1_blocks.dxf` | 1+1 apartment, English layer names (A-WALL, A-DOOR, A-GLAZ, A-FURN…). Doors, windows and furniture are blocks (scaled, rotated, mirrored); rotated north arrow. Generated by `npm run sample-plan`. |
 
 ## Scripts
 
@@ -80,70 +104,82 @@ the panel shown in the dollhouse view and on the pause screen.
 | `npm run dev` | Dev server |
 | `npm run build` | Type-check and production build (`dist/`) |
 | `npm run preview` | Serve the production build |
+| `npm test` | Unit and end-to-end tests (Vitest): geometry, block transforms, layer roles, both sample plans |
+| `npm run lint` / `npm run format` | Biome: lint + formatting check / fix |
 | `npm run typecheck` | TypeScript only |
-| `npm run validate` | Print the DXF validation table in the terminal (`-- --fallback` to test the fallback) |
+| `npm run validate [file.dxf]` | Print the validation table in the terminal |
 | `npm run textures` | Regenerate the procedural texture sets in `public/textures` |
+| `npm run sample-plan` | Regenerate the second sample DXF |
+
+CI runs lint, typecheck, tests, both validations and the build on every push. Pushes to `main` are deployed to
+GitHub Pages.
 
 ## Configuration
 
 Every tunable lives in [`src/config.ts`](src/config.ts). This covers:
-- DXF layer names
+- DXF layer names and keywords
 - heights (ceiling, sills, doors)
 - materials and textures
 - the per-room wall colours
 - furniture sizes
-- player speed
+- player speed and mouse mode
 - the sun's latitude and date
 - light levels
 - post-processing
 - performance
 
-**Textures:** the sets in `public/textures` are generated procedurally by `scripts/make-textures.ts`
-and released under CC0. To use scanned CC0 maps (ambientCG, Poly Haven), drop them into a set's folder
-and point `public/textures/manifest.json` at them.
+**Textures:** the sets in `public/textures` are generated procedurally by `scripts/make-textures.ts` and
+released under CC0. To use scanned CC0 maps (ambientCG, Poly Haven), drop them into a set's folder and point
+`public/textures/manifest.json` at them.
 
-**HDRI:** put an equirectangular `.hdr` in `public/hdri` and set `CONFIG.sky.hdri.file`. It is used by day;
-the procedural night sky takes over after sunset.
+**HDRI:** put an equirectangular `.hdr` in `public/hdri` and set `CONFIG.sky.hdri.file`.
 
 **GLTF furniture:** map a furniture type to a `.glb` in `CONFIG.furniture.models`. The model is scaled to the
 DXF footprint, and the procedural piece stays if loading fails.
+
+## What a drawing needs
+
+- **Walls:** closed outlines on a wall layer, with gaps at the openings.
+  - Openings 0.30–3.60 m wide.
+  - Walls at most 0.45 m thick.
+- **Doors:** a leaf line plus a swing arc. **Windows:** parallel lines across the wall thickness.
+- **Room names:** a name text inside every room, with an optional area text right below it
+  (e.g. `12.23 m²`). Room types come from Turkish or English keywords (SALON / LIVING, MUTFAK / KITCHEN,
+  YATAK / BEDROOM, BANYO / BATH, HOL / HALL, BALKON / BALCONY…).
+- **Single storey.** Heights come from `config.ts`, not from the DXF.
+
+## Limitations
+
+- **Single storey.** No stairs and no multiple floors.
+- **Light masks** use axis-aligned boxes, so non-orthogonal rooms are approximated.
+- **Furniture** is procedural (simple, game-like) unless GLTF models are configured.
+- **Reference facts** (the validation comparison) exist only for the original sample. Other drawings get an inventory.
 
 ## Project structure
 
 ```
 src/
-  dxf/        DXF loading, a custom HATCH reader, entity classification, reference facts + fallback
+  dxf/        DXF loading, block expansion, layer roles, HATCH reader, entity classification, reference facts
   plan/       plan analysis: openings, rooms, kitchen zone, furniture placement, validation
-  build/      3D builders: walls, openings, floors, ceiling, exterior, furniture, materials,
-              textures, sky, lights, light masks
+  build/      3D builders: walls, openings, floors, ceiling, exterior, furniture, materials, textures,
+              sky, lights, light masks
   controls/   player, collision, interaction, orbit / dollhouse, modes, teleport
   render/     post-processing, adaptive resolution
   ui/         HUD, start screen, settings panel, validation table, minimap
   textures/   procedural PBR texture generator (shared by the app and the script)
-scripts/      validate.ts, make-textures.ts
-public/       sample DXF, textures, hdri/
+scripts/      validate, make-textures, make-sample-plan
+tests/        Vitest suites
+public/       sample DXFs, textures, hdri/
 ```
-
-## Limitations
-
-- **Blocks (`INSERT`) are not expanded.** Doors, windows or furniture drawn as blocks are marked as
-  unclassified. Explode them in your CAD tool first.
-- **Expected DXF layers** are `A-DUVAR`, `A-DUVAR-TARAMA`, `A-KAPI`, `A-PENCERE`, `A-MOBILYA`, `A-METIN`,
-  `A-BALKON`, `A-AKS`, `A-OLCU` and `A-ANTET`. Map other names in `CONFIG.dxf.layers`.
-- **Drafting conventions:**
-  - Walls are closed outlines.
-  - Openings are 0.30–3.60 m wide, and walls are at most 0.45 m thick.
-  - Every room has a name text inside it.
-  - Room types are recognised from Turkish or English keywords (SALON, MUTFAK, YATAK, BANYO, HOL, BALKON…).
-- **Single storey.** Heights come from `config.ts`, not from the DXF.
-- **Plan-specific parts:**
-  - The validation facts belong to the sample plan, so another drawing will show differences.
-  - The fallback scene (used when the DXF cannot be read) is the sample apartment.
-- The light masks use axis-aligned boxes, so non-orthogonal rooms are approximated.
 
 ## Stack
 
-three.js · TypeScript · Vite · dxf-parser · polygon-clipping · three-mesh-bvh · postprocessing · n8ao · lil-gui
+three.js · TypeScript · Vite · dxf-parser · polygon-clipping · three-mesh-bvh · postprocessing · n8ao ·
+lil-gui · Biome · Vitest
+
+## License
+
+[MIT](LICENSE). The generated textures in `public/textures` are CC0.
 
 ---
 
@@ -152,18 +188,25 @@ three.js · TypeScript · Vite · dxf-parser · polygon-clipping · three-mesh-b
 Bu proje bir mimari kat planını (DXF) tarayıcıda gezilebilir, eşyalı ve ışıklandırılmış bir 3D daireye
 dönüştürür. Duvarlar, kapılar, pencereler, odalar ve mobilyalar çalışma anında DXF'ten okunur.
 
+**Canlı demo:** https://bartuozasci.github.io/plan-to-walkthrough-demo/
+
 **Çalıştırma:** `npm install`, ardından `npm run dev`. Sonra http://localhost:5173 adresini açın.
 Başka bir plan için dosyayı `public/` klasörüne koyup adresin sonuna `?dxf=dosya.dxf` ekleyin.
 
+**Desteklenenler:**
+- **Bloklar (INSERT):** açılıyor; ölçekli, döndürülmüş ve aynalanmış olanlar da.
+- **Katman adları:** anahtar kelimeyle tanınıyor (DUVAR / WALL, KAPI / DOOR, PENCERE / GLAZ…).
+- **Örnek planlar:** iki adet (Türkçe katmanlı 2+1, bloklu ve İngilizce katmanlı 1+1).
+
 **Kontroller:**
+- Fareyi sürükle: etrafa bak
 - WASD: yürü
 - E: kapı / dolap aç-kapat
 - L: odanın ışıkları
 - T: saat
 - M: harita
 - 1–9: odaya ışınlan
-- O: kesit (dollhouse) görünümü
+- O: kesit görünümü
 - V: doğrulama tablosu
 
-Bu bir **demo** sürümüdür. Bloklar (INSERT) henüz açılmıyor ve katman adları sabit. Ayrıntılar yukarıdaki
-*Limitations* bölümünde.
+**Sınırlar:** Tek kat desteklenir. Mobilyalar prosedürel; GLTF modellerle değiştirilebilir.

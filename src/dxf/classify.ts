@@ -2,6 +2,7 @@
  * Semantic classification of the normalised DXF entities. Every entity ends up with a role;
  * whatever matches no rule is listed in `unclassified` (logged + drawn red in the dollhouse).
  */
+
 import { CONFIG } from '../config';
 import {
   angleDiff,
@@ -10,18 +11,19 @@ import {
   dist,
   distPointSegment,
   isAxisRect,
+  type Rect,
+  type Ring,
   rectCenter,
   rectH,
   rectIoU,
   rectW,
   ringBBox,
   sub,
-  wrapAngle,
-  type Rect,
-  type Ring,
   type Vec2,
+  wrapAngle,
 } from '../plan/geom';
 import type { DxfArc, DxfCircle, DxfEllipse, DxfEntity, DxfHatch, DxfLine, DxfPolyline, DxfText } from './entities';
+import { type LayerRole, layerRoleOf } from './layers';
 
 export type EntityRole =
   | 'wall'
@@ -153,16 +155,6 @@ export interface Classification {
   unclassified: Unclassified[];
   /** Per layer / type / role counts for the report. */
   summary: { layer: string; type: string; role: EntityRole; count: number }[];
-}
-
-type LayerRole = keyof typeof CONFIG.dxf.layers;
-
-function layerRoleOf(layer: string): LayerRole | null {
-  const up = layer.toUpperCase();
-  for (const [role, names] of Object.entries(CONFIG.dxf.layers) as [LayerRole, string[]][]) {
-    if (names.some((n) => n.toUpperCase() === up)) return role;
-  }
-  return null;
 }
 
 const turkishUpper = (s: string): string => s.toLocaleUpperCase('tr-TR');

@@ -75,7 +75,7 @@ function hash(x: number, y: number, seed: number): number {
 
 const fade = (t: number): number => t * t * (3 - 2 * t);
 const mod = (a: number, n: number): number => ((a % n) + n) % n;
-const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
+const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 const smooth = (a: number, b: number, v: number): number => fade(clamp01((v - a) / (b - a)));
 
 /** Periodic value noise: lattice of fx × fy cells over the unit square. */
@@ -249,9 +249,9 @@ const GENERATORS: Record<TextureSetKey, (spec: ProceduralSpec) => Fields> = {
       const fine = fbm(u, v, 6, 384, 3, 90 + seg);
       const streak = fbm(u, v, 3, 96, 3, 120 + row);
       const tone = 0.93 + plank * 0.12 - ring * 0.06 - fine * 0.09 - streak * 0.05;
-      o.r = (0.72 * tone) * (0.55 + 0.45 * groove);
-      o.g = (0.52 * tone) * (0.55 + 0.45 * groove);
-      o.b = (0.33 * tone) * (0.55 + 0.45 * groove);
+      o.r = 0.72 * tone * (0.55 + 0.45 * groove);
+      o.g = 0.52 * tone * (0.55 + 0.45 * groove);
+      o.b = 0.33 * tone * (0.55 + 0.45 * groove);
       o.h = groove * 0.6 + fine * 0.05 + ring * 0.03;
       o.ro = 0.42 + fine * 0.12 + (1 - groove) * 0.3 + plank * 0.06;
     });
@@ -261,7 +261,7 @@ const GENERATORS: Record<TextureSetKey, (spec: ProceduralSpec) => Fields> = {
     sampleAll(size, (u, v, o) => {
       const [face, c, r] = tiles(u, v, 2, 2, 0.0025, 0);
       const cloud = fbm(u, v, 4, 4, 5, 3 + c * 7 + r * 13);
-      const vein = Math.pow(1 - Math.abs(fbm(u, v, 3, 3, 4, 50 + c + r * 5) - 0.5) * 2, 18);
+      const vein = (1 - Math.abs(fbm(u, v, 3, 3, 4, 50 + c + r * 5) - 0.5) * 2) ** 18;
       const tile = 0.94 + (hash(c, r, 9) - 0.5) * 0.03 - cloud * 0.05 - vein * 0.05;
       const grout = 0.62;
       const t = face;

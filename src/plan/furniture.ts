@@ -14,7 +14,7 @@
  */
 import { CONFIG } from '../config';
 import type { FurnitureSource } from '../dxf/classify';
-import { add, dist, dot, fmt, perpLeft, pointInPoly, rectArea, rectCenter, rectH, rectW, scale, sub, type Rect, type Ring, type Vec2 } from './geom';
+import { add, dist, dot, fmt, perpLeft, pointInPoly, type Rect, type Ring, rectArea, rectCenter, rectH, rectW, scale, sub, type Vec2 } from './geom';
 import type { DoorOpening, PlanModel, Room, WindowOpening } from './model';
 import { roomAt } from './model';
 
@@ -157,8 +157,8 @@ export function frameAt(center: Vec2, front: Vec2, w: number, d: number): ItemFr
 
 /** Axis-aligned bounds of a frame. */
 export function frameRect(f: ItemFrame): Rect {
-  const hx = Math.abs(f.xAxis.x) * f.w / 2 + Math.abs(f.front.x) * f.d / 2;
-  const hy = Math.abs(f.xAxis.y) * f.w / 2 + Math.abs(f.front.y) * f.d / 2;
+  const hx = (Math.abs(f.xAxis.x) * f.w) / 2 + (Math.abs(f.front.x) * f.d) / 2;
+  const hy = (Math.abs(f.xAxis.y) * f.w) / 2 + (Math.abs(f.front.y) * f.d) / 2;
   return { x0: f.center.x - hx, y0: f.center.y - hy, x1: f.center.x + hx, y1: f.center.y + hy };
 }
 
@@ -175,7 +175,8 @@ export function toPlan(f: ItemFrame, x: number, z: number): Vec2 {
 
 const overlaps = (a: Rect, b: Rect, m = 0): boolean => a.x0 < b.x1 + m && b.x0 < a.x1 + m && a.y0 < b.y1 + m && b.y0 < a.y1 + m;
 const touches = (a: Rect, b: Rect, tol = 0.012): boolean => overlaps(a, b, tol) && !overlaps(a, b, -tol);
-const contains = (outer: Rect, inner: Rect, tol = 0.01): boolean => inner.x0 >= outer.x0 - tol && inner.x1 <= outer.x1 + tol && inner.y0 >= outer.y0 - tol && inner.y1 <= outer.y1 + tol;
+const contains = (outer: Rect, inner: Rect, tol = 0.01): boolean =>
+  inner.x0 >= outer.x0 - tol && inner.x1 <= outer.x1 + tol && inner.y0 >= outer.y0 - tol && inner.y1 <= outer.y1 + tol;
 const grow = (r: Rect, m: number): Rect => ({ x0: r.x0 - m, y0: r.y0 - m, x1: r.x1 + m, y1: r.y1 + m });
 const rectDist = (a: Rect, b: Rect): number => Math.hypot(Math.max(0, a.x0 - b.x1, b.x0 - a.x1), Math.max(0, a.y0 - b.y1, b.y0 - a.y1));
 const minDim = (r: Rect): number => Math.min(rectW(r), rectH(r));
@@ -466,7 +467,13 @@ export function planFurniture(plan: PlanModel): FurniturePlan {
       const cabinets = subtractSpans(-f.w / 2, f.w / 2, [...windows, ...(hood ? [hood] : [])], 0.3);
       const backsplash = subtractSpans(-f.w / 2, f.w / 2, windows, 0.1);
       place(ctx, {
-        ...base('counter', fixtures.some((x) => x.kind === 'sink') ? 'Kitchen counter (sink)' : hobs.length ? 'Kitchen counter (cooktop)' : 'Kitchen counter', room, f, F.counter.height),
+        ...base(
+          'counter',
+          fixtures.some((x) => x.kind === 'sink') ? 'Kitchen counter (sink)' : hobs.length ? 'Kitchen counter (cooktop)' : 'Kitchen counter',
+          room,
+          f,
+          F.counter.height,
+        ),
         ...fromDxf([c, ...(fixturesOf.get(c) ?? [])]),
         backGap: back.gap,
         params: { fixtures, wallCabinets: cabinets, backsplash, hood },
@@ -554,7 +561,12 @@ export function planFurniture(plan: PlanModel): FurniturePlan {
         if (minDim(s.rect) <= 0.6 && maxDim(s.rect) >= 1.2 && back.gap <= 0.2) {
           used.add(s);
           const f = frameFromRect(s.rect, neg(back.dir));
-          place(ctx, { ...base('tvUnit', 'TV unit + wall TV', room, f, F.tvUnit.height), ...fromDxf([s]), backGap: back.gap, params: { tvWidth: Math.min(F.tvUnit.tvWidth, f.w - 0.2) } });
+          place(ctx, {
+            ...base('tvUnit', 'TV unit + wall TV', room, f, F.tvUnit.height),
+            ...fromDxf([s]),
+            backGap: back.gap,
+            params: { tvWidth: Math.min(F.tvUnit.tvWidth, f.w - 0.2) },
+          });
         } else if (rectArea(s.rect) <= 1.6 && minDim(s.rect) >= 0.35) {
           used.add(s);
           place(ctx, { ...base('coffeeTable', 'Coffee table', room, frameFromRect(s.rect, neg(back.dir)), F.coffeeTable.height), ...fromDxf([s]) });
@@ -583,7 +595,12 @@ export function planFurniture(plan: PlanModel): FurniturePlan {
         const f = frameFromRect(bed.rect, neg(head));
         // A window right behind the headboard limits its height to the sill.
         const behind = windowSpansBehind(plan, f, wallGap(bed.rect, head, room));
-        const sill = Math.min(...windowsOf(plan).filter((w) => behind.length && w.roomId === room.id).map((w) => w.sill), Infinity);
+        const sill = Math.min(
+          ...windowsOf(plan)
+            .filter((w) => behind.length && w.roomId === room.id)
+            .map((w) => w.sill),
+          Infinity,
+        );
         const headboardMax = behind.length ? Math.min(F.bed.headboard, sill - F.bed.gapToWindow) : F.bed.headboard;
         place(ctx, {
           ...base('bed', f.w >= 1.3 ? 'Double bed' : 'Single bed', room, f, headboardMax),
@@ -760,7 +777,8 @@ function extras(ctx: Ctx): void {
     const mid = add(g.origin, scale(g.u, g.width / 2));
     const facePoint = add(mid, scale(g.v, w.interiorSign === 1 ? g.depth : 0));
     const inward = scale(g.v, w.interiorSign);
-    if (plan.kitchenSplit && plan.kitchenSplit.roomId === r.id && ((plan.kitchenSplit.axis === 'x' ? mid.x : mid.y) - plan.kitchenSplit.value) * plan.kitchenSplit.kitchenSide > 0) continue;
+    if (plan.kitchenSplit && plan.kitchenSplit.roomId === r.id && ((plan.kitchenSplit.axis === 'x' ? mid.x : mid.y) - plan.kitchenSplit.value) * plan.kitchenSplit.kitchenSide > 0)
+      continue;
     const C = F.curtain;
     const f = frameAt(add(facePoint, scale(inward, C.offset)), inward, g.width + 2 * C.beyond, 0.12);
     const panelRects = [-1, 1].map((s) => frameRect(frameAt(toPlan(f, s * (g.width / 2 + C.beyond - C.panelWidth / 2), 0), inward, C.panelWidth, 0.3)));
@@ -798,7 +816,12 @@ function extras(ctx: Ctx): void {
     for (const s of spans.slice(0, count)) {
       const width = Math.min(F.art.maxWidth, s.length * 0.55);
       const centre = add(add(s.a, scale(sub(s.b, s.a), 0.5)), scale(s.inward, 0.02));
-      put({ ...base('art', 'Wall art', r, frameAt(centre, s.inward, width, 0.04), Math.min(0.85, width * 0.72)), elevation: F.art.centre, collide: false, params: { variant: artSeed++ } });
+      put({
+        ...base('art', 'Wall art', r, frameAt(centre, s.inward, width, 0.04), Math.min(0.85, width * 0.72)),
+        elevation: F.art.centre,
+        collide: false,
+        params: { variant: artSeed++ },
+      });
     }
   }
 
@@ -824,7 +847,12 @@ function extras(ctx: Ctx): void {
     const r = roomAt(plan, add(face, scale(inward, 0.3)));
     put({ ...base('rug', 'Door mat', r, frameAt(add(face, scale(inward, 0.38)), inward, Math.min(0.9, g.width), 0.55), 0.008), collide: false, params: { variant: 4 } });
     if (r) {
-      const spans = freeWallSpans(plan, r, ctx.out.filter((p) => p.roomId === r.id && p.type !== 'rug'), 0.7)
+      const spans = freeWallSpans(
+        plan,
+        r,
+        ctx.out.filter((p) => p.roomId === r.id && p.type !== 'rug'),
+        0.7,
+      )
         .filter((s) => dist(add(s.a, scale(sub(s.b, s.a), 0.5)), face) < 2.2)
         .sort((a, b) => dist(add(a.a, scale(sub(a.b, a.a), 0.5)), face) - dist(add(b.a, scale(sub(b.b, b.a), 0.5)), face));
       const s = spans[0];
@@ -898,7 +926,13 @@ function pendants(ctx: Ctx, over: Placement, label: string): void {
     const x = n === 1 ? 0 : -f.w / 2 + (f.w * (i + 0.5)) / n;
     const c = toPlan(f, x, 0);
     place(ctx, {
-      ...base('pendant', label, ctx.plan.rooms.find((r) => r.id === over.roomId), frameAt(c, f.front, 0.32, 0.32), CONFIG.heights.ceiling - F.bottom),
+      ...base(
+        'pendant',
+        label,
+        ctx.plan.rooms.find((r) => r.id === over.roomId),
+        frameAt(c, f.front, 0.32, 0.32),
+        CONFIG.heights.ceiling - F.bottom,
+      ),
       elevation: F.bottom,
       collide: false,
       params: { dropTo: F.bottom },

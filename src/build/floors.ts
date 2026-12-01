@@ -2,9 +2,9 @@
  * Floors per room zone (oak parquet / porcelain tile / outdoor deck), thresholds under doors and
  * passages, and baseboards along every room-facing wall face (bathroom and balcony excluded).
  */
-import * as THREE from 'three';
+import type * as THREE from 'three';
 import { CONFIG, type MaterialKey } from '../config';
-import { cross, dist, ensureCCW, ensureCW, normalize, perpRight, scale, sub, type BoundaryEdge, type Ring, type Vec2 } from '../plan/geom';
+import { type BoundaryEdge, cross, dist, ensureCCW, ensureCW, normalize, perpRight, type Ring, scale, sub, type Vec2 } from '../plan/geom';
 import type { PlanModel } from '../plan/model';
 import type { MaterialLibrary } from './materials';
 import { MeshBuilder } from './meshkit';

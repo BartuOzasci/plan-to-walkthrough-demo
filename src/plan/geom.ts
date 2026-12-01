@@ -2,8 +2,9 @@
  * 2D geometry kit in plan (DXF) coordinates. Pure TypeScript, no three.js, so the whole
  * DXF → plan pipeline also runs under Node (`npm run validate`).
  */
-import polygonClipping from 'polygon-clipping';
+
 import type { MultiPolygon as PcMulti, Polygon as PcPolygon, Ring as PcRing } from 'polygon-clipping';
+import polygonClipping from 'polygon-clipping';
 
 export interface Vec2 {
   x: number;
@@ -281,7 +282,10 @@ function fromPc(m: PcMulti): Poly[] {
     if (!poly.length) continue;
     const outer = ensureCCW(ringFromPc(poly[0]));
     if (outer.length < 3) continue;
-    const holes = poly.slice(1).map((h) => ensureCW(ringFromPc(h))).filter((h) => h.length >= 3);
+    const holes = poly
+      .slice(1)
+      .map((h) => ensureCW(ringFromPc(h)))
+      .filter((h) => h.length >= 3);
     out.push({ outer, holes });
   }
   return out;

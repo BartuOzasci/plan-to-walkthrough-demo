@@ -1,23 +1,14 @@
 /**
- * Validation of the parsed plan against the reference facts from the brief.
- * Rule: when they disagree, the DXF wins — the row is flagged ⚠ and a warning is printed.
+ * Validation of the parsed plan.
+ * - The sample drawing is checked against the reference facts from the brief. Rule: when they
+ *   disagree, the DXF wins — the row is flagged ⚠ and a warning is printed.
+ * - Any other drawing gets an inventory of what was detected, with consistency checks (area
+ *   texts vs computed areas, unclassified entities) instead of reference values.
  */
 import { CONFIG } from '../config';
 import { FACTS } from '../dxf/facts';
 import type { DxfLoadResult } from '../dxf/load';
-import {
-  dist,
-  fmt,
-  fmtPt,
-  fmtRect,
-  polyArea,
-  polyFromRect,
-  rectIoU,
-  ringBBox,
-  union,
-  xorArea,
-  type Rect,
-} from './geom';
+import { dist, fmt, fmtPt, fmtRect, polyArea, polyFromRect, type Rect, rectIoU, ringBBox, union, xorArea } from './geom';
 import type { DoorOpening, Opening, PassageOpening, PlanModel, Room, WindowOpening } from './model';
 
 export type Status = 'ok' | 'warn' | 'missing' | 'extra' | 'info';
@@ -37,6 +28,10 @@ export interface ValidationSection {
   rows: ValidationRow[];
 }
 export interface ValidationReport {
+  /** 'facts': compared with the reference facts; 'inventory': detected items only. */
+  kind: 'facts' | 'inventory';
+  /** Short description for badges ("vs. reference facts" / "detected in the DXF"). */
+  label: string;
   source: 'dxf' | 'fallback';
   sections: ValidationSection[];
   warnings: string[];
@@ -108,7 +103,9 @@ export function validatePlan(plan: PlanModel, load: DxfLoadResult): ValidationRe
     roomRows.push(row);
     warn(row);
     if (room.areaText !== undefined && Math.abs(room.areaText - (isBalcony ? shapeArea : room.area)) > aTol) {
-      warnings.push(`${room.name}: area text ${room.areaTextRaw} differs from the computed ${fmt(isBalcony ? shapeArea : room.area)} m² (slab) / ${fmt(room.area)} m² (deck) — keeping the DXF text for the HUD.`);
+      warnings.push(
+        `${room.name}: area text ${room.areaTextRaw} differs from the computed ${fmt(isBalcony ? shapeArea : room.area)} m² (slab) / ${fmt(room.area)} m² (deck) — keeping the DXF text for the HUD.`,
+      );
     }
   }
   for (const r of plan.rooms) {
@@ -150,7 +147,15 @@ export function validatePlan(plan: PlanModel, load: DxfLoadResult): ValidationRe
   }
   for (const d of doors) {
     if (usedDoors.has(d)) continue;
-    const row: ValidationRow = { id: d.id, item: `Door (${d.doorType})`, dxf: `hinge ${fmtPt(d.hinge)} / ${fmt(d.width)}`, facts: '—', delta: '', status: 'extra', note: between(plan, d) };
+    const row: ValidationRow = {
+      id: d.id,
+      item: `Door (${d.doorType})`,
+      dxf: `hinge ${fmtPt(d.hinge)} / ${fmt(d.width)}`,
+      facts: '—',
+      delta: '',
+      status: 'extra',
+      note: between(plan, d),
+    };
     doorRows.push(row);
     warn(row);
   }
@@ -223,7 +228,8 @@ export function validatePlan(plan: PlanModel, load: DxfLoadResult): ValidationRe
     };
     passRows.push(row);
     warn(row);
-    if (p.obstructions.length) warnings.push(`${p.id}: wall gap is ${fmt(p.gap.width)} m as in the facts, but ${p.obstructions.join(', ')} narrows the clear width to ${fmt(p.clearWidth)} m.`);
+    if (p.obstructions.length)
+      warnings.push(`${p.id}: wall gap is ${fmt(p.gap.width)} m as in the facts, but ${p.obstructions.join(', ')} narrows the clear width to ${fmt(p.clearWidth)} m.`);
   } else {
     const row: ValidationRow = { id: '—', item: fp.label, dxf: 'not found', facts: fmtRect(fp.rect), delta: '', status: 'missing', note: '' };
     passRows.push(row);
@@ -247,14 +253,27 @@ export function validatePlan(plan: PlanModel, load: DxfLoadResult): ValidationRe
     const pl = src ? fplan.placements.find((p) => p.sources.includes(src.handle)) : undefined;
     const where = f.rect ? fmtRect(f.rect) : fmtPt((f.circle ?? f.ellipse)!.center);
     if (!src || !pl) {
-      const row: ValidationRow = { id: '—', item: f.label, dxf: src ? `outline ${src.handle}: unclassified` : 'not found', facts: `${f.type} · ${where}`, delta: '', status: 'missing', note: '' };
+      const row: ValidationRow = {
+        id: '—',
+        item: f.label,
+        dxf: src ? `outline ${src.handle}: unclassified` : 'not found',
+        facts: `${f.type} · ${where}`,
+        delta: '',
+        status: 'missing',
+        note: '',
+      };
       furnRows.push(row);
       warn(row);
       continue;
     }
     const room = plan.rooms.find((r) => r.id === pl.roomId);
     const front = `${pl.frame.front.x > 0.5 ? '+x' : pl.frame.front.x < -0.5 ? '−x' : pl.frame.front.y > 0.5 ? '+y' : '−y'}`;
-    const extra = pl.type === 'sofa' && pl.params.ends ? `; ends ${pl.params.ends.minX}/${pl.params.ends.maxX}` : pl.type === 'bed' ? `; headboard ≤ ${fmt(pl.params.headboardMax ?? 0)} m` : '';
+    const extra =
+      pl.type === 'sofa' && pl.params.ends
+        ? `; ends ${pl.params.ends.minX}/${pl.params.ends.maxX}`
+        : pl.type === 'bed'
+          ? `; headboard ≤ ${fmt(pl.params.headboardMax ?? 0)} m`
+          : '';
     const row: ValidationRow = {
       id: pl.id,
       item: f.label,
@@ -282,7 +301,15 @@ export function validatePlan(plan: PlanModel, load: DxfLoadResult): ValidationRe
   });
   const extraCounts = new Map<string, number>();
   for (const p of extras) extraCounts.set(p.type, (extraCounts.get(p.type) ?? 0) + 1);
-  furnRows.push({ id: 'X2', item: 'Generated extras', dxf: `${extras.length} items`, facts: '—', delta: '', status: 'info', note: [...extraCounts].map(([k, v]) => `${v} ${k}`).join(', ') });
+  furnRows.push({
+    id: 'X2',
+    item: 'Generated extras',
+    dxf: `${extras.length} items`,
+    facts: '—',
+    delta: '',
+    status: 'info',
+    note: [...extraCounts].map(([k, v]) => `${v} ${k}`).join(', '),
+  });
   warn(furnRows[furnRows.length - 2]);
   sections.push({ title: 'Furniture', rows: furnRows });
 
@@ -292,7 +319,14 @@ export function validatePlan(plan: PlanModel, load: DxfLoadResult): ValidationRe
     checks.push(row);
     warn(row);
   };
-  const wallBox = plan.walls.map((w) => ringBBox(w.outer)).reduce((a, b) => ({ x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) }), { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity });
+  const wallBox = plan.walls
+    .map((w) => ringBBox(w.outer))
+    .reduce((a, b) => ({ x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) }), {
+      x0: Infinity,
+      y0: Infinity,
+      x1: -Infinity,
+      y1: -Infinity,
+    });
   const W = wallBox.x1 - wallBox.x0;
   const D = wallBox.y1 - wallBox.y0;
   add({
@@ -378,7 +412,142 @@ export function validatePlan(plan: PlanModel, load: DxfLoadResult): ValidationRe
 
   const totals: Record<Status, number> = { ok: 0, warn: 0, missing: 0, extra: 0, info: 0 };
   for (const s of sections) for (const r of s.rows) totals[r.status]++;
-  return { source: plan.source, sections, warnings: [...new Set([...warnings])], totals };
+  return { kind: 'facts', label: 'vs. reference facts', source: plan.source, sections, warnings: [...new Set([...warnings])], totals };
+}
+
+/** True when the reference facts describe this drawing (the sample plan or its fallback). */
+export function hasReferenceFacts(load: DxfLoadResult): boolean {
+  if (load.source === 'fallback') return true;
+  const name = decodeURIComponent(
+    load.url
+      .split(/[\\/?#]/)
+      .filter(Boolean)
+      .pop() ?? '',
+  ).toLowerCase();
+  return name === CONFIG.dxf.file.toLowerCase();
+}
+
+/** The right report for the loaded drawing. */
+export function reportFor(plan: PlanModel, load: DxfLoadResult): ValidationReport {
+  return hasReferenceFacts(load) ? validatePlan(plan, load) : inventoryReport(plan, load);
+}
+
+/** Detected items of a drawing without reference facts, with internal consistency checks. */
+export function inventoryReport(plan: PlanModel, load: DxfLoadResult): ValidationReport {
+  const aTol = CONFIG.tolerance.area;
+  const warnings: string[] = [];
+  const sections: ValidationSection[] = [];
+  const row = (r: Omit<ValidationRow, 'facts' | 'delta'> & Partial<Pick<ValidationRow, 'delta'>>): ValidationRow => ({ facts: '—', delta: '', ...r });
+
+  sections.push({
+    title: 'Rooms',
+    rows: [...plan.rooms]
+      .sort((a, b) => a.index - b.index)
+      .map((r) => {
+        const d = r.areaText !== undefined ? r.areaText - r.area : 0;
+        const bad = r.areaText !== undefined && Math.abs(d) > aTol && !r.exterior;
+        if (bad) warnings.push(`${r.name}: area text ${r.areaTextRaw ?? fmt(r.areaText ?? 0)} differs from the computed ${fmt(r.area)} m² — keeping the DXF text for the HUD.`);
+        return row({
+          id: `R${r.index}`,
+          item: r.name,
+          dxf: `${fmtRect(r.bbox)} · ${fmt(r.area)} m²`,
+          delta: r.areaText !== undefined ? `text ${r.areaTextRaw ?? fmt(r.areaText)}` : 'no area text',
+          status: bad ? 'warn' : r.areaText !== undefined ? 'ok' : 'info',
+          note: `type ${r.type}${r.exterior ? ' (outdoor)' : ''}; ${r.zones.map((z) => `${z.label}: ${z.floor}`).join(', ')}`,
+        });
+      }),
+  });
+
+  const doors = plan.openings.filter((o): o is DoorOpening => o.kind === 'door');
+  sections.push({
+    title: 'Doors',
+    rows: doors.map((d, i) =>
+      row({ id: `D${i + 1}`, item: `${d.doorType} door`, dxf: `hinge ${fmtPt(d.hinge)} / ${fmt(d.width)}`, status: 'ok', note: `${between(plan, d)}; head ${fmt(d.head)} m` }),
+    ),
+  });
+  const windows = plan.openings.filter((o): o is WindowOpening => o.kind === 'window');
+  sections.push({
+    title: 'Windows',
+    rows: windows.map((w, i) =>
+      row({
+        id: `W${i + 1}`,
+        item: `${w.wallSide} window${w.frosted ? ' (frosted)' : ''}`,
+        dxf: `${fmt(w.gap.width)} m wide`,
+        status: 'ok',
+        note: `${regionName(plan, w, w.interiorSign === 1 ? 1 : 0)}; sill ${fmt(w.sill)} / head ${fmt(w.head)}`,
+      }),
+    ),
+  });
+  const passages = plan.openings.filter((o): o is PassageOpening => o.kind === 'passage');
+  if (passages.length) {
+    sections.push({
+      title: 'Open passages',
+      rows: passages.map((p, i) => row({ id: `P${i + 1}`, item: 'Passage', dxf: `${fmt(p.gap.width)} m (clear ${fmt(p.clearWidth)})`, status: 'ok', note: between(plan, p) })),
+    });
+  }
+
+  const fp = plan.furniturePlan;
+  const fromDxf = fp.placements.filter((p) => p.fromDxf);
+  sections.push({
+    title: 'Furniture',
+    rows: [
+      ...fromDxf.map((p) =>
+        row({
+          id: p.id,
+          item: p.label,
+          dxf: `${p.type} · ${fmt(p.frame.w)} × ${fmt(p.frame.d)} m`,
+          status: 'ok',
+          note: plan.rooms.find((r) => r.id === p.roomId)?.name ?? 'no room',
+        }),
+      ),
+      ...fp.unclassified.map((u, i) =>
+        row({ id: `U${i + 1}`, item: 'Unrecognised outline', dxf: `${u.source.shape} ${u.source.handle} · ${fmtRect(u.source.rect)}`, status: 'warn', note: u.reason }),
+      ),
+      row({ id: 'X', item: 'Generated decor', dxf: `${fp.placements.length - fromDxf.length} items`, status: 'info', note: 'rugs, lamps, plants, art, curtains, chairs…' }),
+    ],
+  });
+
+  const unc = plan.unclassified.length;
+  const byLayer = new Map<string, number>();
+  for (const u of plan.unclassified) byLayer.set(u.entity.layer, (byLayer.get(u.entity.layer) ?? 0) + 1);
+  sections.push({
+    title: 'Drawing checks',
+    rows: [
+      row({ id: 'C1', item: 'Rooms found', dxf: `${plan.rooms.length}`, status: plan.rooms.length ? 'ok' : 'warn', note: 'closed areas between walls with a name text' }),
+      row({
+        id: 'C2',
+        item: 'Openings found',
+        dxf: `${doors.length} doors · ${windows.length} windows · ${passages.length} passages`,
+        status: plan.openings.length ? 'ok' : 'warn',
+        note: '',
+      }),
+      row({
+        id: 'C3',
+        item: 'Entrance / spawn',
+        dxf: plan.spawn ? fmtPt(plan.spawn.position) : 'not found',
+        status: plan.spawn ? 'ok' : 'warn',
+        note: plan.spawn ? 'inside the entrance door' : 'starting in the middle of the plan',
+      }),
+      row({
+        id: 'C4',
+        item: 'North arrow',
+        dxf: plan.classification.northArrow ? `north = ${fmtPt(plan.north, 2)}` : 'not found (assuming +y)',
+        status: 'info',
+        note: 'drives the sun direction',
+      }),
+      row({
+        id: 'C5',
+        item: 'Unclassified entities',
+        dxf: `${unc}`,
+        status: unc === 0 ? 'ok' : 'warn',
+        note: unc ? [...byLayer].map(([l, n]) => `${l}: ${n}`).join(', ') : `${load.entities.length} entities, all classified`,
+      }),
+    ],
+  });
+
+  const totals: Record<Status, number> = { ok: 0, warn: 0, missing: 0, extra: 0, info: 0 };
+  for (const s of sections) for (const r of s.rows) totals[r.status]++;
+  return { kind: 'inventory', label: 'detected in the DXF (no reference facts)', source: plan.source, sections, warnings: [...new Set(warnings)], totals };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -400,7 +569,7 @@ export function formatSection(s: ValidationSection): string {
 
 export function formatReport(r: ValidationReport): string {
   const t = r.totals;
-  const header = `Validation vs reference facts — source: ${r.source.toUpperCase()} — ✓ ${t.ok}  ⚠ ${t.warn}  ✗ ${t.missing}  + ${t.extra}`;
+  const header = `Validation ${r.label} — source: ${r.source.toUpperCase()} — ✓ ${t.ok}  ⚠ ${t.warn}  ✗ ${t.missing}  + ${t.extra}`;
   const warn = r.warnings.length ? ['', 'Warnings (DXF is trusted):', ...r.warnings.map((w) => `  ⚠ ${w}`)].join('\n') : '';
   return [header, '', ...r.sections.map(formatSection).flatMap((s) => [s, '']), warn].join('\n');
 }
@@ -412,7 +581,12 @@ export function logReport(r: ValidationReport): void {
   for (const s of r.sections) {
     console.log(`[validate] ${s.title}`);
     console.table(
-      Object.fromEntries(s.rows.map((row, i) => [`${STATUS_ICON[row.status]} ${row.id === '—' ? `#${i + 1}` : row.id}`, { item: row.item, dxf: row.dxf, facts: row.facts, delta: row.delta, note: row.note }])),
+      Object.fromEntries(
+        s.rows.map((row, i) => [
+          `${STATUS_ICON[row.status]} ${row.id === '—' ? `#${i + 1}` : row.id}`,
+          { item: row.item, dxf: row.dxf, facts: row.facts, delta: row.delta, note: row.note },
+        ]),
+      ),
     );
   }
   for (const w of r.warnings) console.warn(`[validate] ${w}`);

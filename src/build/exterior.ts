@@ -2,12 +2,12 @@
  * Exterior: floor and roof slabs (slab edges on the facade), the lower floors of the building,
  * the balcony slab with its curb and frameless glass railing, and the ground.
  */
-import * as THREE from 'three';
+import type * as THREE from 'three';
 import { CONFIG } from '../config';
-import { add, dist, normalize, perpRight, pointInPoly, scale, sub, type Poly, type Vec2 } from '../plan/geom';
+import { add, dist, normalize, type Poly, perpRight, pointInPoly, scale, sub, type Vec2 } from '../plan/geom';
 import type { PlanModel } from '../plan/model';
 import type { MaterialLibrary } from './materials';
-import { MeshBuilder, type GeoBucket } from './meshkit';
+import { type GeoBucket, MeshBuilder } from './meshkit';
 
 export interface ExteriorBuild {
   group: THREE.Group;
@@ -39,8 +39,10 @@ export function buildExterior(plan: PlanModel, materials: MaterialLibrary): Exte
     mb.get('slabEdge').prism(p.outer, -H.floorSlab, 0, { top: false, bottom: false });
     mb.get('facade').prism(p.outer, -H.floorElevation, -H.floorSlab, { top: false, bottom: false });
     // Roof slab.
-    // Closed (with a soffit): shadow maps render back faces, so an open slab would let the sun in.
-    roofMb.get('slabEdge').prism(p.outer, H.ceiling, H.ceiling + H.roofSlab, { top: true, bottom: true });
+    // Closed with a soffit: shadow maps render back faces, so an open slab would let the sun in.
+    // The soffit sits just above the ceiling planes; at the same height the two would z-fight.
+    roofMb.get('slabEdge').prism(p.outer, H.ceiling, H.ceiling + H.roofSlab, { top: true, bottom: false });
+    roofMb.get('slabEdge').hpoly(p, H.ceiling + 0.01, false);
   }
 
   const b = plan.balcony;

@@ -5,9 +5,9 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { CONFIG } from '../src/config';
-import { fallbackLoadResult, parseDxfText, type DxfLoadResult } from '../src/dxf/load';
+import { type DxfLoadResult, fallbackLoadResult, parseDxfText } from '../src/dxf/load';
 import { analyzePlan } from '../src/plan/analyze';
-import { formatReport, validatePlan } from '../src/plan/validate';
+import { formatReport, reportFor } from '../src/plan/validate';
 
 const args = process.argv.slice(2);
 const useFallback = args.includes('--fallback');
@@ -38,7 +38,7 @@ const plan = analyzePlan(load);
 console.log('\nClassification (layer / type → role):');
 for (const s of plan.classification.summary) console.log(`  ${s.layer.padEnd(w0)} ${s.type.padEnd(11)} ${String(s.count).padStart(3)} × ${s.role}`);
 
-const report = validatePlan(plan, load);
+const report = reportFor(plan, load);
 console.log(`\n${formatReport(report)}`);
 if (plan.warnings.length) {
   console.log('Analysis notes:');

@@ -96,7 +96,10 @@ export class Player {
     const bobX = P.bobLateral * w * Math.sin(this.bobPhase);
     this.camera.getWorldDirection(_fwd).setY(0).normalize();
     _right.crossVectors(_fwd, UP).normalize();
-    return target.copy(this.position).addScaledVector(UP, P.eyeHeight + bobY).addScaledVector(_right, bobX);
+    return target
+      .copy(this.position)
+      .addScaledVector(UP, P.eyeHeight + bobY)
+      .addScaledVector(_right, bobX);
   }
 
   private updateSegment(): void {
@@ -121,7 +124,10 @@ export class Player {
     this.camera.getWorldDirection(_fwd).setY(0).normalize();
     _right.crossVectors(_fwd, UP).normalize();
     const i = this.input;
-    _wish.set(0, 0, 0).addScaledVector(_fwd, Number(i.forward) - Number(i.back)).addScaledVector(_right, Number(i.right) - Number(i.left));
+    _wish
+      .set(0, 0, 0)
+      .addScaledVector(_fwd, Number(i.forward) - Number(i.back))
+      .addScaledVector(_right, Number(i.right) - Number(i.left));
     const moving = _wish.lengthSq() > 0;
     if (moving) _wish.normalize();
     const target = i.run ? P.runSpeed : P.walkSpeed;
