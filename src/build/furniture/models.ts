@@ -1,0 +1,69 @@
+/**
+ * Optional GLTF hook: CONFIG.furniture.models maps a furniture type to a .glb (e.g. from
+ * Sketchfab or Poly Haven). Each placement of that type keeps its procedural version until
+ * the model has loaded; the model is then fitted to the DXF footprint and swapped in.
+ */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { CONFIG } from '../../config';
+import type { Placement } from '../../plan/furniture';
+import type { MaterialLibrary } from '../materials';
+
+const loader = new GLTFLoader();
+const cache = new Map<string, Promise<THREE.Object3D>>();
+
+function load(url: string): Promise<THREE.Object3D> {
+  let p = cache.get(url);
+  if (!p) {
+    p = loader.loadAsync(url).then((gltf) => gltf.scene);
+    cache.set(url, p);
+  }
+  return p;
+}
+
+export function modelFor(type: string): { url: string; rotationDeg?: number; keepHeight?: boolean } | undefined {
+  return CONFIG.furniture.models[type];
+}
+
+let modelSwaps = 0;
+/** Number of GLTF models swapped in so far (the shadow map refreshes when it changes). */
+export function modelSwapCount(): number {
+  return modelSwaps;
+}
+
+/** Replace the procedural placeholder inside `holder` once the model has loaded. */
+export function swapInModel(holder: THREE.Group, p: Placement, materials: MaterialLibrary): void {
+  const spec = modelFor(p.type);
+  if (!spec) return;
+  const url = spec.url.startsWith('/') || /^https?:/.test(spec.url) ? spec.url : `${import.meta.env.BASE_URL}${spec.url}`;
+  load(url)
+    .then((scene) => {
+      const obj = scene.clone(true);
+      obj.rotation.y = THREE.MathUtils.degToRad(spec.rotationDeg ?? 0);
+      obj.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(obj);
+      const size = box.getSize(new THREE.Vector3());
+      const s = Math.min(p.frame.w / Math.max(size.x, 1e-6), p.frame.d / Math.max(size.z, 1e-6), spec.keepHeight ? p.height / Math.max(size.y, 1e-6) : Infinity);
+      obj.scale.multiplyScalar(s);
+      obj.updateMatrixWorld(true);
+      const fitted = new THREE.Box3().setFromObject(obj);
+      const c = fitted.getCenter(new THREE.Vector3());
+      obj.position.set(-c.x, p.elevation - fitted.min.y, -c.z);
+      obj.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        o.castShadow = true;
+        o.receiveShadow = true;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of mats as THREE.Material[]) {
+          m.clippingPlanes = [materials.cutPlane];
+          m.clipShadows = true;
+          materials.register(m);
+        }
+      });
+      holder.clear();
+      modelSwaps++;
+      holder.add(obj);
+      console.info(`[furniture] ${p.id} ${p.type}: model ${url} fitted to ${p.frame.w.toFixed(2)} × ${p.frame.d.toFixed(2)} m`);
+    })
+    .catch((err: unknown) => console.warn(`[furniture] ${p.id} ${p.type}: could not load ${url} (${err instanceof Error ? err.message : String(err)}) — keeping the procedural model`));
+}

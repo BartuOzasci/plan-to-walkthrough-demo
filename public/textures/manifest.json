@@ -1,0 +1,105 @@
+{
+  "license": "CC0-1.0",
+  "generator": "scripts/make-textures.ts (procedural)",
+  "sets": {
+    "oakFloor": {
+      "color": "oakFloor/color.png",
+      "normal": "oakFloor/normal.png",
+      "roughness": "oakFloor/roughness.png",
+      "metres": 1.2,
+      "tinted": false
+    },
+    "porcelain": {
+      "color": "porcelain/color.png",
+      "normal": "porcelain/normal.png",
+      "roughness": "porcelain/roughness.png",
+      "metres": 1.2,
+      "tinted": true
+    },
+    "bathTile": {
+      "color": "bathTile/color.png",
+      "normal": "bathTile/normal.png",
+      "roughness": "bathTile/roughness.png",
+      "metres": 1.2,
+      "tinted": true
+    },
+    "subway": {
+      "color": "subway/color.png",
+      "normal": "subway/normal.png",
+      "roughness": "subway/roughness.png",
+      "metres": 0.6,
+      "tinted": true
+    },
+    "plaster": {
+      "color": "plaster/color.png",
+      "normal": "plaster/normal.png",
+      "roughness": "plaster/roughness.png",
+      "metres": 1.5,
+      "tinted": true
+    },
+    "facadePlaster": {
+      "color": "facadePlaster/color.png",
+      "normal": "facadePlaster/normal.png",
+      "roughness": "facadePlaster/roughness.png",
+      "metres": 1,
+      "tinted": true
+    },
+    "concrete": {
+      "color": "concrete/color.png",
+      "normal": "concrete/normal.png",
+      "roughness": "concrete/roughness.png",
+      "metres": 2,
+      "tinted": true
+    },
+    "deck": {
+      "color": "deck/color.png",
+      "normal": "deck/normal.png",
+      "roughness": "deck/roughness.png",
+      "metres": 1.4,
+      "tinted": false
+    },
+    "woodGrain": {
+      "color": "woodGrain/color.png",
+      "normal": "woodGrain/normal.png",
+      "roughness": "woodGrain/roughness.png",
+      "metres": 0.8,
+      "tinted": true
+    },
+    "fabric": {
+      "color": "fabric/color.png",
+      "normal": "fabric/normal.png",
+      "roughness": "fabric/roughness.png",
+      "metres": 0.2,
+      "tinted": true
+    },
+    "rug": {
+      "color": "rug/color.png",
+      "normal": "rug/normal.png",
+      "roughness": "rug/roughness.png",
+      "metres": 0.4,
+      "tinted": true
+    },
+    "stone": {
+      "color": "stone/color.png",
+      "normal": "stone/normal.png",
+      "roughness": "stone/roughness.png",
+      "metres": 1,
+      "tinted": true
+    },
+    "grass": {
+      "color": "grass/color.png",
+      "normal": "grass/normal.png",
+      "roughness": "grass/roughness.png",
+      "metres": 3,
+      "tinted": true
+    },
+    "cityFacade": {
+      "color": "cityFacade/color.png",
+      "normal": "cityFacade/normal.png",
+      "roughness": "cityFacade/roughness.png",
+      "emissive": "cityFacade/emissive.png",
+      "metres": 12,
+      "tinted": true
+    }
+  }
+}

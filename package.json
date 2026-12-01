@@ -1,0 +1,31 @@
+{
+  "name": "ev-3d",
+  "private": true,
+  "version": "0.1.0",
+  "description": "DXF floor plan (2plus1_kat_plani.dxf) to a walkable, furnished 3D apartment — three.js + TypeScript",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run typecheck && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p scripts/tsconfig.json",
+    "validate": "tsx scripts/validate.ts",
+    "textures": "tsx scripts/make-textures.ts"
+  },
+  "dependencies": {
+    "dxf-parser": "^1.1.2",
+    "lil-gui": "^0.21.0",
+    "n8ao": "^2.1.0",
+    "polygon-clipping": "^0.15.7",
+    "postprocessing": "^6.39.6",
+    "three": "^0.187.0",
+    "three-mesh-bvh": "^0.10.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "@types/three": "^0.187.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  }
+}
