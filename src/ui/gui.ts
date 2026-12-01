@@ -6,7 +6,7 @@ import type { PointerLockControls } from 'three/addons/controls/PointerLockContr
 import type { Building } from '../build/building';
 import type { Lighting } from '../build/lights';
 import type { MaterialLibrary } from '../build/materials';
-import { CONFIG } from '../config';
+import { CONFIG, type LookMode } from '../config';
 import type { OrbitView } from '../controls/orbit';
 import type { Player } from '../controls/player';
 import { layerRoleOf } from '../dxf/layers';
@@ -33,8 +33,8 @@ export interface GuiContext {
   adaptive: () => AdaptiveResolution;
   /** Show render statistics next to the fps. */
   onStats: (on: boolean) => void;
-  /** Mouse: drag to look (false) or pointer lock (true). */
-  onPointerLock: (on: boolean) => void;
+  /** How the mouse turns the view. */
+  onLookMode: (mode: LookMode) => void;
 }
 
 /** "13.5" → "13:30". */
@@ -64,7 +64,7 @@ export interface GuiState {
   textures: boolean;
   adaptiveResolution: boolean;
   stats: boolean;
-  pointerLock: boolean;
+  lookMode: LookMode;
 }
 
 export function createGui(ctx: GuiContext): { gui: GUI; state: GuiState; sync: () => void } {
@@ -91,7 +91,7 @@ export function createGui(ctx: GuiContext): { gui: GUI; state: GuiState; sync: (
     textures: materials.texturesEnabled,
     adaptiveResolution: CONFIG.performance.adaptiveResolution,
     stats: false,
-    pointerLock: CONFIG.player.lookMode === 'pointerlock',
+    lookMode: CONFIG.player.lookMode,
   };
 
   const gui = new GUI({ title: 'Settings' });
@@ -105,9 +105,9 @@ export function createGui(ctx: GuiContext): { gui: GUI; state: GuiState; sync: (
     .onChange((v: boolean) => player.setFly(v))
     .listen();
   walk
-    .add(state, 'pointerLock')
-    .name('Capture mouse (else drag to look)')
-    .onChange((v: boolean) => ctx.onPointerLock(v));
+    .add(state, 'lookMode', { 'Move the mouse': 'mouse', 'Drag (left button)': 'drag', 'Capture mouse (Esc frees it)': 'pointerlock' })
+    .name('Look around')
+    .onChange((v: LookMode) => ctx.onLookMode(v));
   walk
     .add(state, 'headBob')
     .name('Head-bob')

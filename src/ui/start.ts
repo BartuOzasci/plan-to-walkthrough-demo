@@ -18,7 +18,7 @@ export interface StartScreenOptions {
 
 const CONTROLS: [string, string][] = [
   ['<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd>', 'Move'],
-  [CONFIG.player.lookMode === 'drag' ? 'Drag (left button)' : 'Mouse', 'Look around'],
+  [{ mouse: 'Move the mouse', drag: 'Drag (left button)', pointerlock: 'Mouse (captured)' }[CONFIG.player.lookMode], 'Look around (screen edge: keep turning)'],
   ['<kbd>Shift</kbd>', 'Run'],
   ['<kbd>Space</kbd>', 'Jump (fly: up)'],
   ['<kbd>E</kbd>', 'Open / close a door, wardrobe, fridge'],

@@ -15,6 +15,8 @@ const _wish = new THREE.Vector3();
 const _before = new THREE.Vector3();
 const _push = new THREE.Vector3();
 const _n = new THREE.Vector3();
+/** Downward probe for stepping onto low edges. */
+const _ray = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
 
 export interface PlayerInput {
   forward: boolean;
@@ -160,14 +162,31 @@ export class Player {
   }
 
   private collide(): void {
-    const r = CONFIG.player.radius;
+    const P = CONFIG.player;
+    const r = P.radius;
+    // On the ground, low edges (door sill rails, thresholds, rug edges) are stepped over: the
+    // capsule's bottom is raised by the step height for the push-out, then the feet snap to the
+    // floor found below.
+    const stepping = this.onGround && P.stepHeight > 0 && this.velocity.y <= 0.01;
     this.updateSegment();
+    if (stepping) this.segment.start.y += P.stepHeight;
     _before.copy(this.segment.start);
     const c = this.world.resolveCapsule(this.segment, r);
     _push.subVectors(this.segment.start, _before);
     this.position.add(_push);
-    // Floors push up; walls push sideways; ceilings push down.
-    this.onGround = c.maxUp > 0.55;
+    if (stepping) {
+      _ray.origin.set(this.position.x, this.position.y + P.stepHeight + 0.05, this.position.z);
+      const d = this.world.raycastStatic(_ray, 2 * P.stepHeight + 0.1);
+      const floor = d === null ? null : _ray.origin.y - d;
+      if (floor !== null && floor <= this.position.y + P.stepHeight && floor >= this.position.y - P.stepHeight) {
+        this.position.y = floor;
+        this.onGround = true;
+        this.velocity.y = 0;
+      } else this.onGround = false;
+    } else {
+      // Floors push up; walls push sideways; ceilings push down.
+      this.onGround = c.maxUp > 0.55;
+    }
     if (this.onGround && this.velocity.y < 0) this.velocity.y = 0;
     if (c.minUp < -0.55 && this.velocity.y > 0) this.velocity.y = 0;
     // Slide: drop the horizontal velocity component that points into the obstacle.

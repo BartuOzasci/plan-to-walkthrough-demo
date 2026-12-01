@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import type { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import type { Building } from '../build/building';
-import { CONFIG } from '../config';
+import { CONFIG, type LookMode } from '../config';
 import { fmt } from '../plan/geom';
 import { type PlanModel, roomAt } from '../plan/model';
 import type { Hud } from '../ui/hud';
@@ -77,9 +77,11 @@ export class ModeController {
   /** First-person look orientation, kept while in the dollhouse. */
   private readonly look = new THREE.Quaternion();
   private hasLook = false;
-  /** Pointer lock refused / unavailable: look by dragging instead. */
-  private dragLook = CONFIG.player.lookMode === 'drag';
+  /** The cursor stays free (mouse / drag look, or pointer lock refused). */
+  private freeLook = CONFIG.player.lookMode !== 'pointerlock';
   private drag: { id: number; x: number; y: number; moved: number } | null = null;
+  /** Last cursor position over the view (for edge turning), null when outside. */
+  private cursor: { x: number; y: number } | null = null;
 
   constructor(private readonly ctx: ModeContext) {
     const { pointer, dom } = ctx;
@@ -92,8 +94,10 @@ export class ModeController {
     dom.addEventListener('pointerdown', (e) => this.onPointerDown(e));
     dom.addEventListener('pointermove', (e) => this.onPointerMove(e));
     dom.addEventListener('pointerup', (e) => this.onPointerUp(e));
+    dom.addEventListener('pointerleave', () => (this.cursor = null));
+    dom.addEventListener('click', () => this.onClick());
     ctx.building.setDollhouse(true);
-    dom.classList.toggle('drag-look', CONFIG.player.lookMode === 'drag');
+    this.applyLookClass();
     ctx.orbit.enabled = false;
     ctx.hud.setMode('hidden');
     ctx.gui.hide();
@@ -237,8 +241,8 @@ export class ModeController {
   // ---- pointer lock ----------------------------------------------------------------------------
 
   private requestLock(): void {
-    if (CONFIG.player.lookMode === 'drag') {
-      this.dragLook = true;
+    if (CONFIG.player.lookMode !== 'pointerlock') {
+      this.freeLook = true;
       return;
     }
     try {
@@ -250,36 +254,75 @@ export class ModeController {
   }
 
   private onLock(): void {
-    this.dragLook = false;
+    this.freeLook = false;
   }
 
   private onUnlock(): void {
-    if (this.mode === 'walk' && !this.dragLook) this.toPaused();
+    if (this.mode === 'walk' && !this.freeLook) this.toPaused();
   }
 
   private onLockError(): void {
     if (this.mode !== 'walk') return;
-    this.dragLook = true;
-    this.ctx.hud.toast('Mouse capture unavailable — drag to look');
+    this.freeLook = true;
+    this.ctx.hud.toast('Mouse capture unavailable — move the mouse to look');
   }
 
-  /** Switch between drag-to-look and pointer lock (settings panel). */
-  setLookMode(mode: 'drag' | 'pointerlock'): void {
+  /** Switch how the mouse turns the view (settings panel). */
+  setLookMode(mode: LookMode): void {
     CONFIG.player.lookMode = mode;
-    this.dragLook = mode === 'drag';
-    if (mode === 'drag' && document.pointerLockElement) document.exitPointerLock();
-    this.ctx.dom.classList.toggle('drag-look', mode === 'drag');
+    this.freeLook = mode !== 'pointerlock';
+    if (mode !== 'pointerlock' && document.pointerLockElement) document.exitPointerLock();
+    this.applyLookClass();
   }
 
-  // ---- drag-to-look fallback --------------------------------------------------------------------
+  private applyLookClass(): void {
+    const m = CONFIG.player.lookMode;
+    this.ctx.dom.classList.toggle('drag-look', m === 'drag');
+    this.ctx.dom.classList.toggle('mouse-look', m === 'mouse');
+  }
+
+  /** Turn the first-person view by a mouse movement (pixels). */
+  private turn(dx: number, dy: number, k: number): void {
+    const cam = this.ctx.camera;
+    _euler.setFromQuaternion(cam.quaternion);
+    _euler.y -= dx * k;
+    _euler.x = Math.max(-Math.PI / 2 + 0.01, Math.min(Math.PI / 2 - 0.01, _euler.x - dy * k));
+    cam.quaternion.setFromEuler(_euler);
+  }
+
+  /** 'mouse' look: keep turning while the cursor rests near the left / right edge. */
+  private edgeTurn(dt: number): void {
+    const c = this.cursor;
+    if (!c || CONFIG.player.lookMode !== 'mouse' || this.mode !== 'walk' || this.flight || document.pointerLockElement) return;
+    const P = CONFIG.player;
+    const w = this.ctx.dom.clientWidth || window.innerWidth;
+    const zone = Math.max(1, w * P.edgeTurnZone);
+    const left = (zone - c.x) / zone;
+    const right = (c.x - (w - zone)) / zone;
+    const depth = Math.max(left, right);
+    if (depth <= 0) return;
+    const dir = left > right ? 1 : -1;
+    _euler.setFromQuaternion(this.ctx.camera.quaternion);
+    _euler.y += dir * P.edgeTurnSpeed * Math.min(1, depth) * dt * this.ctx.pointer.pointerSpeed;
+    this.ctx.camera.quaternion.setFromEuler(_euler);
+  }
+
+  // ---- mouse / drag look -------------------------------------------------------------------------
 
   private onPointerDown(e: PointerEvent): void {
-    if (this.mode !== 'walk' || !this.dragLook || e.button !== 0) return;
+    if (this.mode !== 'walk' || CONFIG.player.lookMode !== 'drag' || e.button !== 0) return;
     this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 };
     this.ctx.dom.setPointerCapture(e.pointerId);
     this.ctx.dom.classList.add('dragging');
   }
   private onPointerMove(e: PointerEvent): void {
+    const rect = this.ctx.dom.getBoundingClientRect();
+    this.cursor = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    // 'mouse' look: every movement turns the view, no button needed (pointer lock handles its own).
+    if (CONFIG.player.lookMode === 'mouse' && this.mode === 'walk' && !this.flight && !document.pointerLockElement && e.pointerType === 'mouse') {
+      this.turn(e.movementX, e.movementY, CONFIG.player.mouseLookSensitivity * this.ctx.pointer.pointerSpeed);
+      return;
+    }
     const d = this.drag;
     if (!d || d.id !== e.pointerId || this.flight) return;
     const dx = e.clientX - d.x;
@@ -287,20 +330,18 @@ export class ModeController {
     d.x = e.clientX;
     d.y = e.clientY;
     d.moved += Math.abs(dx) + Math.abs(dy);
-    const cam = this.ctx.camera;
-    const k = CONFIG.player.dragSensitivity * this.ctx.pointer.pointerSpeed;
-    _euler.setFromQuaternion(cam.quaternion);
-    _euler.y -= dx * k;
-    _euler.x = Math.max(-Math.PI / 2 + 0.01, Math.min(Math.PI / 2 - 0.01, _euler.x - dy * k));
-    cam.quaternion.setFromEuler(_euler);
+    this.turn(dx, dy, CONFIG.player.dragSensitivity * this.ctx.pointer.pointerSpeed);
   }
   private onPointerUp(e: PointerEvent): void {
     const d = this.drag;
     if (!d || d.id !== e.pointerId) return;
     this.drag = null;
     this.ctx.dom.classList.remove('dragging');
-    // Pointer-lock mode: a plain click (re)captures the mouse. Drag mode: clicks never turn the view.
-    if (d.moved < 4 && CONFIG.player.lookMode === 'pointerlock') this.requestLock();
+  }
+
+  private onClick(): void {
+    // Pointer-lock mode: a click (re)captures the mouse. The other modes never act on clicks.
+    if (this.mode === 'walk' && CONFIG.player.lookMode === 'pointerlock' && !document.pointerLockElement) this.requestLock();
   }
 
   // ---- keyboard ---------------------------------------------------------------------------------
@@ -372,7 +413,7 @@ export class ModeController {
         break;
       case 'Escape':
         // With real pointer lock the browser handles Esc (→ unlock → pause).
-        if (walking && this.dragLook) this.pause();
+        if (walking && this.freeLook) this.pause();
         break;
       default: {
         const digit = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
@@ -439,6 +480,7 @@ export class ModeController {
         f.done();
       }
     } else if (this.mode === 'walk') {
+      this.edgeTurn(dt);
       ctx.player.update(dt);
       cam.position.copy(ctx.player.eye(_eye));
     }
@@ -451,7 +493,9 @@ export class ModeController {
       const p = ctx.player;
       const moving = p.speed > 0.1;
       const state = p.fly ? 'Fly · noclip' : !p.onGround ? 'Airborne' : moving ? (p.input.run ? 'Run' : 'Walk') : 'Standing';
-      ctx.hud.setStatus(`${state} · ${p.speed.toFixed(1)} m/s${p.headBob ? '' : ' · head-bob off'}${this.dragLook ? ' · drag to look' : ''}`);
+      ctx.hud.setStatus(
+        `${state} · ${p.speed.toFixed(1)} m/s${p.headBob ? '' : ' · head-bob off'}${this.freeLook ? (CONFIG.player.lookMode === 'drag' ? ' · drag to look' : ' · move the mouse to look') : ''}`,
+      );
     } else ctx.hud.setPrompt(null);
 
     ctx.marker.update(ctx.player.position, this.mode === 'walk' ? cam.quaternion : this.look);

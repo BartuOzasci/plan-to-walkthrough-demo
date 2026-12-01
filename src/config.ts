@@ -6,6 +6,8 @@
 
 import type { TextureSetKey } from './textures/procedural';
 
+export type LookMode = 'mouse' | 'drag' | 'pointerlock';
+
 export type RoomType = 'living' | 'kitchen' | 'bedroom' | 'bathroom' | 'hall' | 'balcony' | 'other';
 
 /** PBR material definitions: flat values plus an optional texture set (public/textures). */
@@ -332,7 +334,7 @@ export const CONFIG = {
     leafThickness: { interior: 0.04, entrance: 0.07, balcony: 0.07 },
     handleHeight: 1.0,
     /** Seconds for a full open/close swing (used from step 2). */
-    swingDuration: 0.9,
+    swingDuration: 0.7,
   },
 
   baseboard: {
@@ -416,6 +418,8 @@ export const CONFIG = {
     airControl: 0.25,
     gravity: 9.81,
     jumpSpeed: 3.2,
+    /** Edges up to this height (door sill rails, thresholds) are stepped over while walking. */
+    stepHeight: 0.2,
     headBob: true,
     bobAmplitude: 0.022,
     bobLateral: 0.011,
@@ -423,11 +427,18 @@ export const CONFIG = {
     /** PointerLockControls.pointerSpeed. */
     mouseSensitivity: 1.0,
     /**
-     * 'drag': look around by dragging with the left mouse button (the cursor stays free).
-     * 'pointerlock': a click captures the mouse and every movement turns the view.
+     * How the mouse turns the view in first person:
+     * 'mouse': just move the mouse (no click); near the left / right screen edge the view keeps turning.
+     * 'drag': hold the left button and drag.
+     * 'pointerlock': the browser captures the mouse (hidden cursor, unlimited turning; Esc frees it).
      */
-    lookMode: 'drag' as 'drag' | 'pointerlock',
-    /** Drag look: radians per pixel (× mouse sensitivity). */
+    lookMode: 'mouse' as LookMode,
+    /** 'mouse' look: radians per pixel of mouse movement (× mouse sensitivity). */
+    mouseLookSensitivity: 0.0032,
+    /** 'mouse' look: edge band (fraction of the width) and turn speed there (rad/s at the very edge). */
+    edgeTurnZone: 0.06,
+    edgeTurnSpeed: 1.6,
+    /** 'drag' look: radians per pixel (× mouse sensitivity). */
     dragSensitivity: 0.0045,
     /** Physics substeps per second (capped per frame). */
     substepRate: 120,

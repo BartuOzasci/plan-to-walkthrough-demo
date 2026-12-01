@@ -233,7 +233,7 @@ async function main(): Promise<void> {
     onTimeChange: () => updateInfo(),
     adaptive: () => adaptive,
     onStats: (on) => (showStats = on),
-    onPointerLock: (on) => modes?.setLookMode(on ? 'pointerlock' : 'drag'),
+    onLookMode: (mode) => modes?.setLookMode(mode),
   });
   hud.setValidation(report.totals, () => validation.toggle(), report.label);
   if (!hasReferenceFacts(load)) console.info(`[validate] ${file}: no reference facts — showing what was detected`);

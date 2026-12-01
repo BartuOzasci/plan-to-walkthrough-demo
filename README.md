@@ -45,7 +45,8 @@ Open http://localhost:5173. To load another drawing, put it in `public/` and ope
   - For the original sample: a comparison with the reference facts.
   - For any other drawing: an inventory of what was detected, plus consistency checks (area texts vs computed areas).
 - **First person**
-  - Drag the mouse to look around; WASD, run, jump and fly/noclip.
+  - Move the mouse to look around (no click; the screen edge keeps turning); WASD, run, jump and fly/noclip.
+  - Low edges such as door sill rails and thresholds are stepped over.
   - Capsule collision (three-mesh-bvh).
   - Doors, wardrobes and the fridge open with E.
 - **Furniture**
@@ -75,7 +76,7 @@ Open http://localhost:5173. To load another drawing, put it in `public/` and ope
 
 | Input | Action |
 | --- | --- |
-| Drag (left mouse button) | Look around (click-to-capture can be switched on in the settings) |
+| Mouse movement | Look around, no click needed; the cursor at the left / right edge keeps turning (drag or mouse capture can be chosen in the settings) |
 | W A S D / arrows | Move |
 | Shift | Run |
 | Space | Jump (fly: up) |
@@ -211,7 +212,7 @@ Başka bir plan için dosyayı `public/` klasörüne koyup adresin sonuna `?dxf=
 - **Örnek planlar:** iki adet (Türkçe katmanlı 2+1, bloklu ve İngilizce katmanlı 1+1).
 
 **Kontroller:**
-- Fareyi sürükle: etrafa bak
+- Fareyi hareket ettir: etrafa bak (tıklamak gerekmez)
 - WASD: yürü
 - E: kapı / dolap aç-kapat
 - L: odanın ışıkları
