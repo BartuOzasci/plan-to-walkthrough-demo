@@ -147,6 +147,8 @@ export interface FurnitureModel {
   keepHeight?: boolean;
   /** Materials of procedural parts to keep, set on top of the model (e.g. a table lamp). */
   keep?: MaterialKey[];
+  /** Real floor size [width, depth] (m) of a 'real'-fit model, used for placement and the audit. */
+  size?: [number, number];
 }
 
 /** A vertical band of a room's wall finish, from the previous band's top up to `upTo`. */
@@ -384,6 +386,8 @@ export const CONFIG = {
     curtain: { above: 0.14, beyond: 0.28, panelWidth: 0.42, offset: 0.1 },
     plant: { clearance: 0.32, perLiving: 2, perBedroom: 1 },
     rugThickness: 0.012,
+    /** Placement audit (src/plan/audit.ts): overlap tolerance (m²) and doorway walking-zone depth (m). */
+    audit: { overlapArea: 0.004, doorwayDepth: 0.6 },
     /** Optional GLTF replacements: furniture type → .glb under /public (fitted to the DXF footprint). */
     /**
      * GLTF replacements: furniture type → model under /public. `fit`: 'contain' scales the model
@@ -395,9 +399,9 @@ export const CONFIG = {
       sofa: { url: 'models/sofa_03/sofa_03.gltf', fit: 'contain' },
       coffeeTable: { url: 'models/modern_coffee_table_01/modern_coffee_table_01.gltf', fit: 'contain', rotationDeg: 90 },
       diningTable: { url: 'models/dining_table/dining_table.gltf', fit: 'contain' },
-      diningChair: { url: 'models/dining_chair_02/dining_chair_02.gltf', fit: 'real' },
+      diningChair: { url: 'models/dining_chair_02/dining_chair_02.gltf', fit: 'real', size: [0.43, 0.58] },
       nightstand: { url: 'models/side_table_01/side_table_01.gltf', fit: 'contain', keep: ['ceramic', 'lampShade', 'bulb'] },
-      plant: { url: 'models/potted_plant_02/potted_plant_02.gltf', fit: 'real' },
+      plant: { url: 'models/potted_plant_02/potted_plant_02.gltf', fit: 'real', size: [0.7, 0.66] },
     } as Partial<Record<string, FurnitureModel>>,
   },
 

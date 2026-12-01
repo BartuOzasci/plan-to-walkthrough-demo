@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseDxfText } from '../src/dxf/load';
 import { analyzePlan } from '../src/plan/analyze';
+import { auditFurniture } from '../src/plan/audit';
 import type { FurnitureType } from '../src/plan/furniture';
 import { reportFor } from '../src/plan/validate';
 
@@ -62,4 +63,13 @@ describe('1+1 sample (blocks, English layers)', () => {
     expect(report.totals.warn).toBe(0);
     expect(plan.unclassified).toHaveLength(0);
   });
+});
+
+describe('furniture placement', () => {
+  for (const file of ['2plus1_kat_plani.dxf', 'sample_1plus1_blocks.dxf']) {
+    it(`${file}: no overlaps, nothing in a door swing or doorway, nothing outside its room`, () => {
+      const plan = analyzePlan(load(file));
+      expect(auditFurniture(plan)).toEqual([]);
+    });
+  }
 });

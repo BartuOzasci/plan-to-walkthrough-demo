@@ -227,6 +227,7 @@ export class ModeController {
     ctx.marker.group.visible = mode === 'dollhouse';
     if (mode === 'dollhouse' || mode === 'paused') ctx.gui.show();
     else ctx.gui.hide();
+    this.applyLookClass();
     ctx.onModeChange?.(mode);
   }
 
@@ -240,11 +241,18 @@ export class ModeController {
 
   // ---- pointer lock ----------------------------------------------------------------------------
 
+  /**
+   * 'pointerlock' always captures the mouse. 'mouse' captures it too when the browser allows it
+   * (the cursor disappears and turning has no edge limit); otherwise the hidden cursor's
+   * movement turns the view. 'drag' never captures.
+   */
   private requestLock(): void {
-    if (CONFIG.player.lookMode !== 'pointerlock') {
+    const m = CONFIG.player.lookMode;
+    if (m === 'drag') {
       this.freeLook = true;
       return;
     }
+    if (m === 'mouse') this.freeLook = true;
     try {
       const r = this.ctx.dom.requestPointerLock() as unknown;
       if (r instanceof Promise) r.catch(() => this.onLockError());
@@ -264,7 +272,8 @@ export class ModeController {
   private onLockError(): void {
     if (this.mode !== 'walk') return;
     this.freeLook = true;
-    this.ctx.hud.toast('Mouse capture unavailable — move the mouse to look');
+    // 'mouse' look works without the capture; only say something when it was asked for.
+    if (CONFIG.player.lookMode === 'pointerlock') this.ctx.hud.toast('Mouse capture unavailable — move the mouse to look');
   }
 
   /** Switch how the mouse turns the view (settings panel). */
@@ -277,6 +286,8 @@ export class ModeController {
 
   private applyLookClass(): void {
     const m = CONFIG.player.lookMode;
+    // First person aims with the centre dot: no cursor on the view (except while dragging-to-look).
+    this.ctx.dom.classList.toggle('hide-cursor', this.mode === 'walk' && m !== 'drag');
     this.ctx.dom.classList.toggle('drag-look', m === 'drag');
     this.ctx.dom.classList.toggle('mouse-look', m === 'mouse');
   }
@@ -340,8 +351,8 @@ export class ModeController {
   }
 
   private onClick(): void {
-    // Pointer-lock mode: a click (re)captures the mouse. The other modes never act on clicks.
-    if (this.mode === 'walk' && CONFIG.player.lookMode === 'pointerlock' && !document.pointerLockElement) this.requestLock();
+    // A click (re)captures the mouse in 'pointerlock' and 'mouse' look; it never turns the view.
+    if (this.mode === 'walk' && CONFIG.player.lookMode !== 'drag' && !document.pointerLockElement) this.requestLock();
   }
 
   // ---- keyboard ---------------------------------------------------------------------------------

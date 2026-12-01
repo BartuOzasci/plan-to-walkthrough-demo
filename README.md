@@ -47,6 +47,12 @@ Open http://localhost:5173. To load another drawing, put it in `public/` and ope
 - **First person**
   - Move the mouse to look around (no click; the screen edge keeps turning); WASD, run, jump and fly/noclip.
   - Low edges such as door sill rails and thresholds are stepped over.
+- **Furniture placement rules**
+  - Generated pieces never overlap, never stand in a door swing or in front of a doorway, and stay
+    inside their room.
+  - Pieces drawn in a door's way are slid along their wall (a bed together with its nightstands);
+    if there is no room, a warning is logged.
+  - A placement audit (`npm run audit-furniture`, part of the tests) checks both sample plans.
   - Capsule collision (three-mesh-bvh).
   - Doors, wardrobes and the fridge open with E.
 - **Furniture**
@@ -76,7 +82,7 @@ Open http://localhost:5173. To load another drawing, put it in `public/` and ope
 
 | Input | Action |
 | --- | --- |
-| Mouse movement | Look around, no click needed; the cursor at the left / right edge keeps turning (drag or mouse capture can be chosen in the settings) |
+| Mouse movement | Look around. No cursor and no click: you aim with the centre dot. The mouse is captured when the browser allows it; otherwise the hidden cursor at the left / right edge keeps turning. Drag-to-look can be chosen in the settings. |
 | W A S D / arrows | Move |
 | Shift | Run |
 | Space | Jump (fly: up) |
@@ -114,6 +120,7 @@ in the panel shown in the dollhouse view and on the pause screen.
 | `npm run validate [file.dxf]` | Print the validation table in the terminal |
 | `npm run textures` | Regenerate the procedural texture sets in `public/textures` |
 | `npm run sample-plan` | Regenerate the second sample DXF |
+| `npm run audit-furniture [file.dxf]` | List furniture that overlaps, stands in a door swing or doorway, or leaves its room |
 
 CI runs lint, typecheck, tests, both validations and the build on every push. Pushes to `main` are deployed to
 GitHub Pages.

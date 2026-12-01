@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { MaterialKey } from '../../config';
-import type { FurnitureType, LightAnchor, Placement } from '../../plan/furniture';
+import type { FurnitureType, ItemFrame, LightAnchor, Placement } from '../../plan/furniture';
 import { type PlanModel, zoneAt } from '../../plan/model';
 import { MaterialLibrary } from '../materials';
 import { GeoBucket, mergeChildren, world } from '../meshkit';
@@ -63,6 +63,26 @@ export interface FurnitureBuild {
   openables: Openable[];
   lights: LightAnchor[];
   stats: { items: number; meshes: number; instanced: number; parts: number };
+}
+
+/**
+ * Footprint for a GLTF model. An L-shaped sofa is two modules; as two separate sofa models the
+ * corner square belongs to one of them only: the module with the 'corner' end gives it up, the
+ * one with the 'open' end takes it (a classic L of two sofas instead of one pressed into the other).
+ */
+function modelFrame(p: Placement): ItemFrame {
+  const ends = p.params.ends;
+  if (p.type !== 'sofa' || !ends) return p.frame;
+  const f = p.frame;
+  let x0 = -f.w / 2;
+  let x1 = f.w / 2;
+  if (ends.minX === 'corner') x0 += f.d;
+  if (ends.maxX === 'corner') x1 -= f.d;
+  if (ends.minX === 'open') x0 -= f.d;
+  if (ends.maxX === 'open') x1 += f.d;
+  if (x1 - x0 < 0.6) return f;
+  const mid = (x0 + x1) / 2;
+  return { ...f, center: { x: f.center.x + f.xAxis.x * mid, y: f.center.y + f.xAxis.y * mid }, w: x1 - x0 };
 }
 
 /** Item transform: floor point of the footprint centre, local +Z turned to the plan front. */
@@ -159,7 +179,7 @@ export function buildFurniture(plan: PlanModel, materials: MaterialLibrary): Fur
       holder.applyMatrix4(M);
       for (const part of kit.parts) holder.add(meshOf(part, materials, zone));
       group.add(holder);
-      swapInModel(holder, p, materials);
+      swapInModel(holder, p, materials, modelFrame(p));
     } else if (INSTANCED.has(p.type)) {
       const key = `${p.type}:${p.frame.w.toFixed(2)}:${p.frame.d.toFixed(2)}`;
       const entry = instanced.get(key) ?? { kit, matrices: [] };

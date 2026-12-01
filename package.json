@@ -14,7 +14,8 @@
     "sample-plan": "tsx scripts/make-sample-plan.ts",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "audit-furniture": "tsx scripts/audit-furniture.ts"
   },
   "dependencies": {
     "dxf-parser": "^1.1.2",

@@ -12,8 +12,10 @@
  *    plants, wall art, curtains, towel rail, coat rack, door mat, balcony table + chairs, planters.
  * Anything that matches no rule is returned as unclassified (logged + drawn red).
  */
+
 import { CONFIG } from '../config';
 import type { FurnitureSource } from '../dxf/classify';
+import { doorZones, zoneOverlap } from './doorzones';
 import { add, dist, dot, fmt, perpLeft, pointInPoly, type Rect, type Ring, rectArea, rectCenter, rectH, rectW, scale, sub, type Vec2 } from './geom';
 import type { DoorOpening, PlanModel, Room, WindowOpening } from './model';
 import { roomAt } from './model';
@@ -268,6 +270,18 @@ function doorsOf(plan: PlanModel): DoorOpening[] {
   return plan.openings.filter((o): o is DoorOpening => o.kind === 'door');
 }
 
+/** Bounding boxes of the door swings (hinge + closed + open leaf positions). */
+function swingRects(plan: PlanModel): Rect[] {
+  return doorsOf(plan).map((d) => {
+    const c = d.hinge;
+    const a = add(c, scale({ x: Math.cos(d.closedAngle), y: Math.sin(d.closedAngle) }, d.width));
+    const b = add(c, scale({ x: Math.cos(d.openAngle), y: Math.sin(d.openAngle) }, d.width));
+    const xs = [c.x, a.x, b.x, a.x + b.x - c.x];
+    const ys = [c.y, a.y, b.y, a.y + b.y - c.y];
+    return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+  });
+}
+
 /** Spans (in local x of `f`) of windows in the wall right behind the frame. */
 function windowSpansBehind(plan: PlanModel, f: ItemFrame, backGap: number): [number, number][] {
   const spans: [number, number][] = [];
@@ -306,15 +320,7 @@ class Occupancy {
   /** Walking zones in front of doorways: rugs may lie there, nothing else. */
   readonly approach: Rect[] = [];
   constructor(plan: PlanModel) {
-    for (const d of doorsOf(plan)) {
-      const w = d.width;
-      const c = d.hinge;
-      const a = add(c, scale({ x: Math.cos(d.closedAngle), y: Math.sin(d.closedAngle) }, w));
-      const b = add(c, scale({ x: Math.cos(d.openAngle), y: Math.sin(d.openAngle) }, w));
-      const xs = [c.x, a.x, b.x, a.x + b.x - c.x];
-      const ys = [c.y, a.y, b.y, a.y + b.y - c.y];
-      this.rects.push({ x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) });
-    }
+    this.rects.push(...swingRects(plan));
     for (const o of plan.openings) {
       if (o.kind === 'window') continue;
       // Keep a walking zone on both sides of every doorway / passage.
@@ -576,6 +582,7 @@ export function planFurniture(plan: PlanModel): FurniturePlan {
 
     // --- bedroom: bed (+ pillow zone), nightstands, wardrobe / desk ------------------------
     if (room.type === 'bedroom') {
+      const desks: ItemFrame[] = [];
       const beds = free()
         .filter((s) => minDim(s.rect) >= 0.85 && maxDim(s.rect) >= 1.8 && maxDim(s.rect) <= 2.3)
         .sort((a, b) => rectArea(b.rect) - rectArea(a.rect));
@@ -625,10 +632,29 @@ export function planFurniture(plan: PlanModel): FurniturePlan {
         used.add(s);
         if (underWindow || maxDim(s.rect) < 0.8) {
           place(ctx, { ...base('desk', 'Desk', room, f, F.desk.height), ...fromDxf([s]), backGap: back.gap });
-          const chair = frameAt(toPlan(f, 0, f.d / 2 + 0.28), neg(f.front), 0.5, 0.5);
-          place(ctx, base('deskChair', 'Desk chair', room, chair, 0.95));
+          desks.push(f);
         } else {
           place(ctx, { ...base('wardrobe', 'Wardrobe', room, f, Math.min(F.wardrobe.height, CONFIG.heights.ceiling - 0.1)), ...fromDxf([s]), backGap: back.gap });
+        }
+      }
+      // Desk chairs last, once every piece of the room is known: in front of the desk, shifted
+      // sideways if needed so the chair clears wardrobes, beds and door swings.
+      for (const f of desks) {
+        const taken = ctx.out.filter((p) => p.roomId === room.id && p.type !== 'desk' && p.type !== 'rug').map((p) => frameRect(p.frame));
+        taken.push(...swingRects(plan));
+        for (const shift of [0, 0.2, -0.2, 0.35, -0.35, 0.5, -0.5]) {
+          if (Math.abs(shift) > f.w / 2) continue;
+          const chair = frameAt(toPlan(f, shift, f.d / 2 + 0.28), neg(f.front), 0.5, 0.5);
+          const r = frameRect(chair);
+          const inside = [
+            { x: r.x0, y: r.y0 },
+            { x: r.x1, y: r.y1 },
+            { x: r.x0, y: r.y1 },
+            { x: r.x1, y: r.y0 },
+          ].every((p) => pointInPoly(p, room.poly));
+          if (!inside || taken.some((t) => overlaps(t, r, 0.02))) continue;
+          place(ctx, base('deskChair', 'Desk chair', room, chair, 0.95));
+          break;
         }
       }
     }
@@ -680,6 +706,7 @@ export function planFurniture(plan: PlanModel): FurniturePlan {
   }
   for (const s of [...circles, ...ellipses]) if (!used.has(s)) unclassified.push({ source: s, reason: `${s.shape} outside any counter / bathroom` });
 
+  clearDoorways(ctx);
   extras(ctx);
   return { placements: ctx.out, unclassified, lights: ctx.lights, warnings: ctx.warnings };
 }
@@ -687,6 +714,66 @@ export function planFurniture(plan: PlanModel): FurniturePlan {
 // ---------------------------------------------------------------------------------------------
 // Extras
 // ---------------------------------------------------------------------------------------------
+
+/**
+ * Pieces drawn in a door's swing or right in front of a doorway are slid along their wall to
+ * the nearest free spot (a bed moves together with its nightstands). If there is none, the
+ * piece stays where the DXF has it and a warning is logged.
+ */
+function clearDoorways(ctx: Ctx): void {
+  const { plan } = ctx;
+  const zones = doorZones(plan);
+  const floorItem = (p: Placement): boolean => p.collide && p.elevation < 0.5;
+  const blocks = (r: Rect): boolean => zones.some((z) => zoneOverlap(r, z) > CONFIG.furniture.audit.overlapArea);
+  const moved = new Set<Placement>();
+  for (const p of ctx.out) {
+    if (!floorItem(p) || moved.has(p) || !blocks(frameRect(p.frame))) continue;
+    const room = plan.rooms.find((r) => r.id === p.roomId);
+    if (!room) continue;
+    // Group: a bed and the nightstands right beside it move together.
+    const near = (q: Placement) => rectDist(frameRect(q.frame), frameRect(p.frame)) < 0.35;
+    const group =
+      p.type === 'bed' || p.type === 'nightstand'
+        ? ctx.out.filter(
+            (q) =>
+              (q.type === 'bed' || q.type === 'nightstand') &&
+              q.roomId === p.roomId &&
+              (q === p || near(q) || ctx.out.some((b) => b.type === 'bed' && near(b) && rectDist(frameRect(q.frame), frameRect(b.frame)) < 0.35)),
+          )
+        : [p];
+    const others = ctx.out.filter((q) => !group.includes(q) && floorItem(q) && q.roomId === p.roomId).map((q) => frameRect(q.frame));
+    const axis = (group.find((q) => q.type === 'bed') ?? p).frame.xAxis;
+    let best: number | null = null;
+    for (let i = 1; i <= 24 && best === null; i++) {
+      for (const s of [i * 0.05, -i * 0.05]) {
+        const rects = group.map((q) => frameRect({ ...q.frame, center: add(q.frame.center, scale(axis, s)) }));
+        const inside = rects.every((r) =>
+          [
+            { x: r.x0 + 0.005, y: r.y0 + 0.005 },
+            { x: r.x1 - 0.005, y: r.y1 - 0.005 },
+            { x: r.x0 + 0.005, y: r.y1 - 0.005 },
+            { x: r.x1 - 0.005, y: r.y0 + 0.005 },
+          ].every((c) => pointInPoly(c, room.poly)),
+        );
+        if (inside && !rects.some(blocks) && !rects.some((r) => others.some((o) => overlaps(o, r, 0.01)))) {
+          best = s;
+          break;
+        }
+      }
+    }
+    if (best === null) {
+      ctx.warnings.push(`${p.label} (${p.id}) stands in a doorway or door swing and there is no free spot along its wall — left as drawn.`);
+      continue;
+    }
+    for (const q of group) {
+      const old = q.frame.center;
+      q.frame = { ...q.frame, center: add(old, scale(axis, best)) };
+      for (const l of ctx.lights) if (dist(l.position, old) < 1e-6) l.position = q.frame.center;
+      moved.add(q);
+    }
+    ctx.warnings.push(`${group.map((q) => `${q.label} (${q.id})`).join(' + ')} moved ${Math.abs(best).toFixed(2)} m along the wall to clear a doorway.`);
+  }
+}
 
 function extras(ctx: Ctx): void {
   const { plan } = ctx;

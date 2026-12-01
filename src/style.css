@@ -308,6 +308,10 @@ kbd:first-child {
 canvas.view.drag-look {
   cursor: grab;
 }
+/* OrbitControls sets an inline cursor on the canvas; first person must win. */
+canvas.view.hide-cursor {
+  cursor: none !important;
+}
 canvas.view.dragging {
   cursor: grabbing;
 }

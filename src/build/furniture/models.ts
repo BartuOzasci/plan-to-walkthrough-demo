@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CONFIG, type FurnitureModel } from '../../config';
-import type { Placement } from '../../plan/furniture';
+import { type ItemFrame, type Placement, toLocal } from '../../plan/furniture';
 import type { MaterialLibrary } from '../materials';
 
 const loader = new GLTFLoader();
@@ -33,7 +33,7 @@ export function modelSwapCount(): number {
 }
 
 /** Replace the procedural placeholder inside `holder` once the model has loaded. */
-export function swapInModel(holder: THREE.Group, p: Placement, materials: MaterialLibrary): void {
+export function swapInModel(holder: THREE.Group, p: Placement, materials: MaterialLibrary, frame: ItemFrame = p.frame): void {
   const spec = modelFor(p.type);
   if (!spec) return;
   const url = spec.url.startsWith('/') || /^https?:/.test(spec.url) ? spec.url : `${import.meta.env.BASE_URL}${spec.url}`;
@@ -45,12 +45,14 @@ export function swapInModel(holder: THREE.Group, p: Placement, materials: Materi
       const box = new THREE.Box3().setFromObject(obj);
       const size = box.getSize(new THREE.Vector3());
       const s =
-        spec.fit === 'real' ? 1 : Math.min(p.frame.w / Math.max(size.x, 1e-6), p.frame.d / Math.max(size.z, 1e-6), spec.keepHeight ? p.height / Math.max(size.y, 1e-6) : Infinity);
+        spec.fit === 'real' ? 1 : Math.min(frame.w / Math.max(size.x, 1e-6), frame.d / Math.max(size.z, 1e-6), spec.keepHeight ? p.height / Math.max(size.y, 1e-6) : Infinity);
       obj.scale.multiplyScalar(s);
       obj.updateMatrixWorld(true);
       const fitted = new THREE.Box3().setFromObject(obj);
       const c = fitted.getCenter(new THREE.Vector3());
-      obj.position.set(-c.x, p.elevation - fitted.min.y, -c.z);
+      // Centred on the model footprint, which may differ from the placement's frame.
+      const off = toLocal(p.frame, frame.center);
+      obj.position.set(-c.x + off.x, p.elevation - fitted.min.y, -c.z + off.z);
       obj.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return;
         o.castShadow = true;
@@ -74,7 +76,7 @@ export function swapInModel(holder: THREE.Group, p: Placement, materials: Materi
       holder.clear();
       modelSwaps++;
       holder.add(obj, ...kept);
-      console.info(`[furniture] ${p.id} ${p.type}: model ${url} fitted to ${p.frame.w.toFixed(2)} × ${p.frame.d.toFixed(2)} m`);
+      console.info(`[furniture] ${p.id} ${p.type}: model ${url} fitted to ${frame.w.toFixed(2)} × ${frame.d.toFixed(2)} m`);
     })
     .catch((err: unknown) =>
       console.warn(`[furniture] ${p.id} ${p.type}: could not load ${url} (${err instanceof Error ? err.message : String(err)}) — keeping the procedural model`),

@@ -264,9 +264,10 @@ box(0.25, 6.15, 3.4, 6.75); // kitchen counter along the north wall
 circle(F, [1.9, 6.45], 0.18); // sink
 for (const x of [2.7, 2.95, 3.2]) circle(F, [x, 6.45], 0.09); // hob
 box(1.2, 4.9, 2.8, 5.7); // island
-insert(F, 'BED', [5.7, 1.9], 1.6, 2.0); // double bed, head at the north wall
-box(5.2, 3.4, 5.65, 3.85); // nightstands
-box(7.35, 3.4, 7.8, 3.85);
+// Double bed, head at the east wall (block turned −90°), clear of the bedroom door's swing.
+insert(F, 'BED', [6.25, 2.7], 1.6, 2.0, -90);
+box(7.8, 0.6, 8.25, 1.05); // nightstands beside the head
+box(7.8, 2.75, 8.25, 3.2);
 box(4.9, 0.4, 5.5, 2.2); // wardrobe
 box(6.4, 6.0, 8.1, 6.75); // bathtub
 box(8.05, 4.45, 8.25, 4.75); // WC tank
@@ -284,7 +285,7 @@ g(40, 0.65);
 g(41, 0);
 g(42, 2 * Math.PI);
 box(6.4, 5.15, 6.85, 5.95); // vanity
-box(4.9, 5.75, 5.3, 6.65); // shoe cabinet
+box(5.95, 5.15, 6.3, 5.75); // shoe cabinet, between the bathroom door and the entrance swing
 
 // Balcony slab outline and parapet.
 poly(
@@ -315,7 +316,7 @@ const room = (p: P, name: string, area: string): void => {
   text(T, [p[0], p[1] - 0.3], 0.15, `${area} m\\U+00B2`);
 };
 room([3.3, 2.9], 'LIVING + KITCHEN', '29.58');
-room([6.6, 1.4], 'BEDROOM', '12.23');
+room([5.9, 2.9], 'BEDROOM', '12.23');
 room([7.3, 5.0], 'BATHROOM', '5.09');
 room([5.6, 5.2], 'HALL', '3.85');
 room([2.65, -0.55], 'BALCONY', '5.74');
